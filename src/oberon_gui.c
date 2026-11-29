@@ -203,12 +203,12 @@ OG_EXPORT void OG_LabelColored(const char* text, unsigned int rgba)
  * a change cette frame (clic), 0 sinon. */
 OG_EXPORT int OG_Checkbox(const char* label, long long* checkedPtr)
 {
-    nk_bool old, v;
+    int v, changed;
     if (!g_ctx || !checkedPtr) return 0;
-    old = (nk_bool)(*checkedPtr != 0);
-    v = nk_check_label(g_ctx, label ? label : "", old);
+    v = (*checkedPtr != 0) ? 1 : 0;
+    changed = nk_checkbox_label(g_ctx, label ? label : "", &v) ? 1 : 0;
     *checkedPtr = (long long)v;
-    return (v != old) ? 1 : 0;
+    return changed;
 }
 
 /* Slider entier. valPtr = adresse d'un LONGINT. Retourne 1 si modifie. */
