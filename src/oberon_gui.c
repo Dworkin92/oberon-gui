@@ -199,16 +199,16 @@ OG_EXPORT void OG_LabelColored(const char* text, unsigned int rgba)
 }
 
 /* Case a cocher. checkedPtr = adresse d'un LONGINT Oberon (0/1).
- * nk_check_label retourne la nouvelle valeur quand cliquee, on la propage.
- * Retourne la valeur courante (0 ou 1). */
+ * Propage la valeur dans *checkedPtr. Retourne 1 UNIQUEMENT si la valeur
+ * a change cette frame (clic), 0 sinon. */
 OG_EXPORT int OG_Checkbox(const char* label, long long* checkedPtr)
 {
-    nk_bool v;
+    nk_bool old, v;
     if (!g_ctx || !checkedPtr) return 0;
-    v = (nk_bool)(*checkedPtr != 0);
-    v = nk_check_label(g_ctx, label ? label : "", v);
+    old = (nk_bool)(*checkedPtr != 0);
+    v = nk_check_label(g_ctx, label ? label : "", old);
     *checkedPtr = (long long)v;
-    return (int)(*checkedPtr);
+    return (v != old) ? 1 : 0;
 }
 
 /* Slider entier. valPtr = adresse d'un LONGINT. Retourne 1 si modifie. */
@@ -232,13 +232,25 @@ OG_EXPORT void OG_Progress(unsigned long long value, unsigned long long max)
 }
 
 /* Champ de texte. bufPtr = adresse d'un ARRAY OF CHAR Oberon (modifie in-place).
- * bufSize = taille du tableau en octets. Retourne 1 si le texte a ete modifie. */
+ * bufSize = taille du tableau en octets.
+ * Retourne 1 UNIQUEMENT si le contenu a change depuis le dernier appel. */
+static char g_lastEdit[1024];
+static int g_editInit = 0;
 OG_EXPORT int OG_EditString(char* bufPtr, int bufSize)
 {
     nk_flags f;
+    int changed;
     if (!g_ctx || !bufPtr || bufSize <= 1) return 0;
     f = nk_edit_string_zero_terminated(g_ctx, NK_EDIT_FIELD, bufPtr, bufSize - 1, nk_filter_default);
-    return ((f & NK_EDIT_ACTIVE) || (f & NK_EDIT_COMMITTED)) ? 1 : 0;
+    if (!g_editInit) { changed = 0; g_editInit = 1; }
+    else changed = (strncmp(bufPtr, g_lastEdit, sizeof(g_lastEdit)) != 0) ? 1 : 0;
+    if (bufSize < (int)sizeof(g_lastEdit))
+        memcpy(g_lastEdit, bufPtr, bufSize), g_lastEdit[bufSize] = 0;
+    else {
+        memcpy(g_lastEdit, bufPtr, sizeof(g_lastEdit) - 1);
+        g_lastEdit[sizeof(g_lastEdit) - 1] = 0;
+    }
+    return changed;
 }
 
 /* Combo box. itemsCsv = "item1\nitem2\nitem3" (separateur \n).
