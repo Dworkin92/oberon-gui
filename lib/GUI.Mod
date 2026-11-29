@@ -146,15 +146,15 @@ BEGIN
 END LabelColored;
 
 PROCEDURE Checkbox*(label: ARRAY OF CHAR; VAR checked: BOOLEAN): BOOLEAN;
-VAR cp, p: LONGINT;
+VAR cp, p, rc: LONGINT;
 BEGIN
   cp := SYSTEM.CSTR(label);
   p := SYSTEM.MALLOC(8);
   IF checked THEN SYSTEM.POKE(p, 1) ELSE SYSTEM.POKE(p, 0) END;
-  SYSTEM.CALLC(pCheckbox, 2, cp, p, 0, 0, 0, 0, 0, 0);
+  rc := SYSTEM.CALLC(pCheckbox, 2, cp, p, 0, 0, 0, 0, 0, 0);
   checked := SYSTEM.PEEK(p) # 0;
   SYSTEM.FREE(p); SYSTEM.FREE(cp);
-  RETURN checked
+  RETURN rc # 0   (* TRUE seulement si la valeur a change cette frame *)
 END Checkbox;
 
 PROCEDURE SliderInt*(label: ARRAY OF CHAR; min, max, step: INTEGER; VAR val: INTEGER): BOOLEAN;
