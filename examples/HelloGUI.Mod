@@ -1,10 +1,11 @@
 MODULE HelloGUI;
 (* Premier test de GUI.Mod : fenetre avec label, bouton, checkbox, slider. *)
 
-IMPORT GUI, Out;
+IMPORT GUI, Out, SYSTEM;
 
 VAR checked: BOOLEAN;
     volume: INTEGER;
+    vol: LONGINT;
     buf: ARRAY 64 OF CHAR;
     clicks: INTEGER;
 
@@ -40,7 +41,9 @@ BEGIN
       IF GUI.EditString(buf) THEN
         Out.String("buf="); Out.String(buf); Out.Ln
       END;
-      GUI.Progress(volume, 100)
+      vol := volume;
+      GUI.Progress(vol, 100, TRUE);
+      volume := SYSTEM.L2I(vol)
     END;
     GUI.WindowEnd();
     GUI.EndFrame()

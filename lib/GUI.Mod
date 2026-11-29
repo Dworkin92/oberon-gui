@@ -169,9 +169,17 @@ BEGIN
   RETURN changed # 0
 END SliderInt;
 
-PROCEDURE Progress*(value, max: LONGINT);
+(* Barre de progression. Si modifiable, VAR value est mise a jour si l'utilisateur
+   deplace la barre a la souris. *)
+PROCEDURE Progress*(VAR value: LONGINT; max: LONGINT; modifiable: BOOLEAN);
+VAR p, m: LONGINT;
 BEGIN
-  SYSTEM.CALLC(pProgress, 2, value, max, 0, 0, 0, 0, 0, 0)
+  p := SYSTEM.MALLOC(8);
+  SYSTEM.POKE(p, value);
+  IF modifiable THEN m := 1 ELSE m := 0 END;
+  SYSTEM.CALLC(pProgress, 3, p, max, m, 0, 0, 0, 0, 0);
+  value := SYSTEM.PEEK(p);
+  SYSTEM.FREE(p)
 END Progress;
 
 (* Edition de texte in-place dans buf (ARRAY OF CHAR). Retourne TRUE si modifie.

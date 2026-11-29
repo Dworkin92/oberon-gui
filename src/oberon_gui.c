@@ -222,13 +222,15 @@ OG_EXPORT int OG_SliderInt(const char* label, int min, int max, long long* valPt
     return changed;
 }
 
-/* Barre de progression non modifiable : value / max */
-OG_EXPORT void OG_Progress(unsigned long long value, unsigned long long max)
+/* Barre de progression : value / max. modifiable=1 → draggable a la souris
+ * (la valeur modifiee est ecrite dans *valuePtr). */
+OG_EXPORT void OG_Progress(unsigned long long* valuePtr, unsigned long long max, int modifiable)
 {
     nk_size cur;
-    if (!g_ctx) return;
-    cur = (nk_size)value;
-    nk_progress(g_ctx, &cur, (nk_size)(max ? max : 1), 0); /* non modifiable */
+    if (!g_ctx || !valuePtr) return;
+    cur = (nk_size)(*valuePtr);
+    nk_progress(g_ctx, &cur, (nk_size)(max ? max : 1), modifiable ? 1 : 0);
+    *valuePtr = (unsigned long long)cur;
 }
 
 /* Champ de texte. bufPtr = adresse d'un ARRAY OF CHAR Oberon (modifie in-place).
