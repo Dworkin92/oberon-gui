@@ -24,12 +24,19 @@ BEGIN
                        GUI.WINDOW_BORDER + GUI.WINDOW_MOVABLE + GUI.WINDOW_TITLE) THEN
       GUI.LayoutRowStatic(30, 280, 1);
       GUI.Label("Hello from Oberon!");
-      IF GUI.Button("Click me") THEN INC(clicks) END;
+      IF GUI.Button("Click me") THEN
+        INC(clicks);
+        Out.String("click #"); Out.Int(clicks, 0); Out.Ln
+      END;
       GUI.LabelColored("clicks = ", GUI.RGB(255, 200, 60));
-      Out.Int(clicks, 0); Out.Ln;
-      GUI.Checkbox("enable sound", checked);
-      GUI.SliderInt("volume", 0, 100, 5, volume);
-      Out.String("volume="); Out.Int(volume, 0); Out.Ln;
+      IF GUI.Checkbox("enable sound", checked) THEN
+        Out.String("checked=");
+        IF checked THEN Out.String("true") ELSE Out.String("false") END;
+        Out.Ln
+      END;
+      IF GUI.SliderInt("volume", 0, 100, 5, volume) THEN
+        Out.String("volume="); Out.Int(volume, 0); Out.Ln
+      END;
       IF GUI.EditString(buf) THEN
         Out.String("buf="); Out.String(buf); Out.Ln
       END;
