@@ -1,0 +1,282 @@
+/* ============================================================================
+ * oberon_gui.c — DLL glue entre le FFI Oberon et SDL2 + Nuklear.
+ *
+ * Objectif : exposer une API 100 % "entier/pointeur 64 bits, retour RAX",
+ * SANS callback C→Oberon, compatible avec les limitations du FFI d'Oberon
+ * (voir docs/FFI.md §4 dans le projet oberon).
+ *
+ * Toutes les fonctions sont exportees avec le prefixe OG_.
+ * Convention : int = code retour / booleen (0 = non, 1 = oui), 0 = OK pour Init.
+ * Les chaines sont des char* C (cote Oberon : SYSTEM.CSTR).
+ * Les couleurs sont des entiers 32 bits 0xRRGGBBAA.
+ * Les "VAR" Oberon sont passees par pointeur (long long* ou char*).
+ *
+ * Compilation Windows (winlibs MinGW) :
+ *   gcc -shared -O2 -o oberon_gui.dll src/oberon_gui.c \
+ *     -I"C:/Local/Tools/SDL2/include/SDL2" -I"C:/Local/Tools/Nuklear" \
+ *     -I"C:/Local/Tools/Nuklear/demo/sdl_renderer" \
+ *     -L"C:/Local/Tools/SDL2/lib" -lSDL2 -mwindows \
+ *     -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lversion -luuid -lshell32
+ *
+ * Compilation Linux :
+ *   gcc -shared -fPIC -O2 -o liboberon_gui.so src/oberon_gui.c \
+ *     $(sdl2-config --cflags) -I nuklear -I nuklear/demo/sdl_renderer $(sdl2-config --libs)
+ * ==========================================================================*/
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <stdarg.h>
+#include <string.h>
+#include <math.h>
+#include <assert.h>
+#include <limits.h>
+#include <time.h>
+
+#define SDL_MAIN_HANDLED
+#include <SDL.h>
+
+#define NK_INCLUDE_FIXED_TYPES
+#define NK_INCLUDE_STANDARD_IO
+#define NK_INCLUDE_STANDARD_VARARGS
+#define NK_INCLUDE_DEFAULT_ALLOCATOR
+#define NK_INCLUDE_VERTEX_BUFFER_OUTPUT
+#define NK_INCLUDE_FONT_BAKING
+#define NK_INCLUDE_DEFAULT_FONT
+#define NK_IMPLEMENTATION
+#define NK_SDL_RENDERER_IMPLEMENTATION
+#include "nuklear.h"
+#include "nuklear_sdl_renderer.h"
+
+/* --- portabilite des exports --------------------------------------------- */
+#if defined(_WIN32)
+  #define OG_EXPORT __declspec(dllexport)
+#else
+  #define OG_EXPORT __attribute__((visibility("default")))
+#endif
+
+/* --- etat global ---------------------------------------------------------- */
+static SDL_Window*   g_win  = NULL;
+static SDL_Renderer* g_ren  = NULL;
+static struct nk_context* g_ctx = NULL;
+static struct nk_colorf   g_bg  = {0.10f, 0.18f, 0.24f, 1.0f};
+static int g_should_close = 0;
+
+/* ============================================================================
+ * Cycle de vie
+ * ==========================================================================*/
+
+OG_EXPORT int OG_Init(int width, int height, const char* title)
+{
+    SDL_SetMainReady();
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) return 1;
+
+    g_win = SDL_CreateWindow(title ? title : "Oberon",
+                             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                             width, height,
+                             SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+    if (!g_win) { SDL_Quit(); return 2; }
+
+    g_ren = SDL_CreateRenderer(g_win, -1,
+                               SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    if (!g_ren) /* fallback software (headless, VM, etc.) */
+        g_ren = SDL_CreateRenderer(g_win, -1, SDL_RENDERER_SOFTWARE);
+    if (!g_ren) { SDL_DestroyWindow(g_win); SDL_Quit(); return 3; }
+
+    g_ctx = nk_sdl_init(g_win, g_ren);
+    if (!g_ctx) { SDL_DestroyRenderer(g_ren); SDL_DestroyWindow(g_win); SDL_Quit(); return 4; }
+
+    {
+        struct nk_font_atlas* atlas = NULL;
+        nk_sdl_font_stash_begin(&atlas);
+        nk_sdl_font_stash_end();
+    }
+    g_should_close = 0;
+    return 0;
+}
+
+OG_EXPORT void OG_Shutdown(void)
+{
+    if (g_ctx) { nk_sdl_shutdown(); g_ctx = NULL; }
+    if (g_ren) { SDL_DestroyRenderer(g_ren); g_ren = NULL; }
+    if (g_win) { SDL_DestroyWindow(g_win); g_win = NULL; }
+    SDL_Quit();
+}
+
+/* 1 si l'utilisateur a demande la fermeture (SDL_QUIT ou bouton fermer) */
+OG_EXPORT int OG_ShouldClose(void) { return g_should_close; }
+
+/* ============================================================================
+ * Boucle de frame : a appeler une fois par iteration de la boucle principale
+ * ==========================================================================*/
+
+OG_EXPORT void OG_BeginFrame(void)
+{
+    SDL_Event e;
+    if (!g_ctx) return;
+    nk_input_begin(g_ctx);
+    while (SDL_PollEvent(&e)) {
+        if (e.type == SDL_QUIT) g_should_close = 1;
+        nk_sdl_handle_event(&e);
+    }
+    nk_input_end(g_ctx);
+}
+
+OG_EXPORT void OG_EndFrame(void)
+{
+    if (!g_ctx || !g_ren) return;
+    SDL_SetRenderDrawColor(g_ren,
+        (Uint8)(g_bg.r * 255), (Uint8)(g_bg.g * 255), (Uint8)(g_bg.b * 255), 255);
+    SDL_RenderClear(g_ren);
+    nk_sdl_render(NK_ANTI_ALIASING_ON);
+    SDL_RenderPresent(g_ren);
+}
+
+/* Couleur de fond, entier 0xRRGGBBAA */
+OG_EXPORT void OG_SetBgColor(unsigned int rgba)
+{
+    g_bg.r = ((rgba >> 24) & 0xFF) / 255.0f;
+    g_bg.g = ((rgba >> 16) & 0xFF) / 255.0f;
+    g_bg.b = ((rgba >>  8) & 0xFF) / 255.0f;
+    g_bg.a = ((rgba      ) & 0xFF) / 255.0f;
+}
+
+/* ============================================================================
+ * Fenetres Nuklear
+ * flags : combinaison de NK_WINDOW_* (BORDER=1, MOVABLE=2, SCALABLE=4,
+ *         CLOSABLE=8, MINIMIZABLE=16, NO_SCROLLBAR=32, TITLE=64)
+ * Retourne 1 si la fenetre est visible (non reduite), 0 sinon.
+ * ==========================================================================*/
+
+OG_EXPORT int OG_WindowBegin(const char* name, int x, int y, int w, int h, int flags)
+{
+    if (!g_ctx) return 0;
+    return nk_begin(g_ctx, name ? name : "", nk_rect((float)x, (float)y, (float)w, (float)h),
+                    (nk_flags)flags) ? 1 : 0;
+}
+
+OG_EXPORT void OG_WindowEnd(void)
+{
+    if (g_ctx) nk_end(g_ctx);
+}
+
+/* ============================================================================
+ * Layout
+ * ==========================================================================*/
+
+OG_EXPORT void OG_LayoutRowStatic(int height, int itemWidth, int cols)
+{
+    if (g_ctx) nk_layout_row_static(g_ctx, (float)height, itemWidth, cols);
+}
+
+OG_EXPORT void OG_Spacing(int cols)
+{
+    if (g_ctx) nk_spacing(g_ctx, cols);
+}
+
+/* ============================================================================
+ * Widgets
+ * ==========================================================================*/
+
+/* Bouton : retourne 1 si clique cette frame */
+OG_EXPORT int OG_Button(const char* label)
+{
+    if (!g_ctx) return 0;
+    return nk_button_label(g_ctx, label ? label : "") ? 1 : 0;
+}
+
+OG_EXPORT void OG_Label(const char* text)
+{
+    if (g_ctx) nk_label_colored(g_ctx, text ? text : "", NK_TEXT_LEFT, nk_rgb(255,255,255));
+}
+
+/* Texte colore, couleur 0xRRGGBBAA */
+OG_EXPORT void OG_LabelColored(const char* text, unsigned int rgba)
+{
+    if (!g_ctx) return;
+    nk_label_colored(g_ctx, text ? text : "", NK_TEXT_LEFT,
+        nk_rgba((rgba>>24)&0xFF, (rgba>>16)&0xFF, (rgba>>8)&0xFF, rgba&0xFF));
+}
+
+/* Case a cocher. checkedPtr = adresse d'un LONGINT Oberon (0/1).
+ * nk_check_label retourne la nouvelle valeur quand cliquee, on la propage.
+ * Retourne la valeur courante (0 ou 1). */
+OG_EXPORT int OG_Checkbox(const char* label, long long* checkedPtr)
+{
+    nk_bool v;
+    if (!g_ctx || !checkedPtr) return 0;
+    v = (nk_bool)(*checkedPtr != 0);
+    v = nk_check_label(g_ctx, label ? label : "", v);
+    *checkedPtr = (long long)v;
+    return (int)(*checkedPtr);
+}
+
+/* Slider entier. valPtr = adresse d'un LONGINT. Retourne 1 si modifie. */
+OG_EXPORT int OG_SliderInt(const char* label, int min, int max, long long* valPtr, int step)
+{
+    int v, changed;
+    if (!g_ctx || !valPtr) return 0;
+    v = (int)(*valPtr);
+    changed = nk_slider_int(g_ctx, min, &v, max, step) ? 1 : 0;
+    *valPtr = (long long)v;
+    return changed;
+}
+
+/* Barre de progression non modifiable : value / max */
+OG_EXPORT void OG_Progress(unsigned long long value, unsigned long long max)
+{
+    nk_size cur;
+    if (!g_ctx) return;
+    cur = (nk_size)value;
+    nk_progress(g_ctx, &cur, (nk_size)(max ? max : 1), 0); /* non modifiable */
+}
+
+/* Champ de texte. bufPtr = adresse d'un ARRAY OF CHAR Oberon (modifie in-place).
+ * bufSize = taille du tableau en octets. Retourne 1 si le texte a ete modifie. */
+OG_EXPORT int OG_EditString(char* bufPtr, int bufSize)
+{
+    nk_flags f;
+    if (!g_ctx || !bufPtr || bufSize <= 1) return 0;
+    f = nk_edit_string_zero_terminated(g_ctx, NK_EDIT_FIELD, bufPtr, bufSize - 1, nk_filter_default);
+    return ((f & NK_EDIT_ACTIVE) || (f & NK_EDIT_COMMITTED)) ? 1 : 0;
+}
+
+/* Combo box. itemsCsv = "item1\nitem2\nitem3" (separateur \n).
+ * selectedPtr = adresse d'un LONGINT contenant l'index courant.
+ * w, h = taille du popup. Retourne 1 si le popup est ouvert. */
+OG_EXPORT int OG_ComboBegin(const char* itemsCsv, long long* selectedPtr, int w, int h)
+{
+    const char* sel = "";
+    char buf[256];
+    int idx = 0, selIdx;
+    if (!g_ctx || !itemsCsv || !selectedPtr) return 0;
+    selIdx = (int)(*selectedPtr);
+    /* extrait l'item selIdx de la liste \n-separee */
+    {
+        const char* p = itemsCsv;
+        while (idx < selIdx && *p) { if (*p == '\n') idx++; p++; }
+        if (*p && *p != '\n') {
+            int i = 0;
+            while (p[i] && p[i] != '\n' && i < 255) { buf[i] = p[i]; i++; }
+            buf[i] = 0;
+            sel = buf;
+        }
+    }
+    return nk_combo_begin_label(g_ctx, sel, nk_vec2((float)w, (float)h)) ? 1 : 0;
+}
+
+/* Item de combo. Si clique, *selectedPtr = index et retourne 1. */
+OG_EXPORT int OG_ComboItem(const char* label, int index, long long* selectedPtr)
+{
+    if (!g_ctx) return 0;
+    if (nk_combo_item_label(g_ctx, label ? label : "", NK_TEXT_LEFT)) {
+        if (selectedPtr) *selectedPtr = (long long)index;
+        return 1;
+    }
+    return 0;
+}
+
+OG_EXPORT void OG_ComboEnd(void)
+{
+    if (g_ctx) nk_combo_end(g_ctx);
+}

@@ -1,0 +1,43 @@
+MODULE HelloGUI;
+(* Premier test de GUI.Mod : fenetre avec label, bouton, checkbox, slider. *)
+
+IMPORT GUI, Out;
+
+VAR checked: BOOLEAN;
+    volume: INTEGER;
+    buf: ARRAY 64 OF CHAR;
+    clicks: INTEGER;
+
+BEGIN
+  IF GUI.Init(640, 480, "HelloGUI - Oberon") # 0 THEN
+    Out.String("Init failed"); Out.Ln; HALT(1)
+  END;
+  GUI.SetBgColor(GUI.RGB(30, 40, 60));
+  checked := FALSE;
+  volume := 50;
+  buf := "edit me";
+  clicks := 0;
+
+  WHILE ~GUI.ShouldClose() DO
+    GUI.BeginFrame();
+    IF GUI.WindowBegin("Demo", 40, 40, 320, 260,
+                       GUI.WINDOW_BORDER + GUI.WINDOW_MOVABLE + GUI.WINDOW_TITLE) THEN
+      GUI.LayoutRowStatic(30, 280, 1);
+      GUI.Label("Hello from Oberon!");
+      IF GUI.Button("Click me") THEN INC(clicks) END;
+      GUI.LabelColored("clicks = ", GUI.RGB(255, 200, 60));
+      Out.Int(clicks, 0); Out.Ln;
+      GUI.Checkbox("enable sound", checked);
+      GUI.SliderInt("volume", 0, 100, 5, volume);
+      Out.String("volume="); Out.Int(volume, 0); Out.Ln;
+      IF GUI.EditString(buf) THEN
+        Out.String("buf="); Out.String(buf); Out.Ln
+      END;
+      GUI.Progress(volume, 100)
+    END;
+    GUI.WindowEnd();
+    GUI.EndFrame()
+  END;
+  GUI.Shutdown();
+  Out.String("bye"); Out.Ln
+END HelloGUI.
