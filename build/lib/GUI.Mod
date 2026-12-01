@@ -1,29 +1,51 @@
 MODULE GUI;
-(* Binding PUR Oberon de oberon_gui.dll (SDL2 + Nuklear) via le FFI SYSTEM.
-   Aucune glue C supplementaire : la DLL est chargee a l'execution
-   (LOADLIB/SYMBOL/CALLC), exactement comme Sqlite.Mod avec sqlite3.dll.
-
-   Conventions :
-   - chaines : passees via SYSTEM.CSTR (liberees apres l'appel)
-   - VAR scalaire : simule par cellule C MALLOC(8) + POKE/PEEK
-     (SYSTEM.ADR n'existe pas dans ce dialecte)
-   - couleurs : LONGINT 0xRRGGBBAA, construit avec RGB(r,g,b)
-   - fenetres : flags = combinaison des constantes WINDOW_* ci-dessous
-
-   Dependance runtime : oberon_gui.dll et SDL2.dll doivent etre dans
-   %OBERON_HOME%\lib (dans le PATH) — voir docs/DEPENDENCIES.md. *)
+(* ============================================================================
+ * GUI.Mod — binding PUR Oberon de oberon_gui.dll (SDL2 + Nuklear) via le FFI.
+ *
+ * Patron (identique a Sqlite.Mod) :
+ *   1. au chargement du module, SYSTEM.LOADLIB("oberon_gui.dll") puis
+ *      SYSTEM.SYMBOL(lib, "OG_...") pour chaque fonction exportee ;
+ *   2. chaque procedure GUI.* appelle la fonction C par SYSTEM.CALLC
+ *      (max 8 args, entiers/pointeurs 64 bits, retour = RAX).
+ *
+ * Conventions :
+ *   - chaines  -> SYSTEM.CSTR (copie C, a liberer avec FREE apres l'appel) ;
+ *   - VAR scalaire -> SYSTEM.ADR(v) passe directement l'adresse de la variable
+ *     Oberon a la DLL (les cellules Oberon font 8 octets, comme un long long C) ;
+ *   - champ de texte -> PAS d'ADR possible : un CHAR Oberon fait 32 bits en
+ *     memoire, un char C en fait 8. On passe donc par un buffer C temporaire
+ *     et un transfert octet par octet (WriteByte/ReadByte) ;
+ *   - couleurs -> LONGINT 0xRRGGBBAA, construit avec RGB(r,g,b) ;
+ *   - fenetres -> flags = combinaison des constantes WINDOW_* (valeurs Nuklear).
+ *
+ * Boucle principale type :
+ *   IF GUI.Init(640, 480, "Titre") = 0 THEN
+ *     WHILE ~GUI.ShouldClose() DO
+ *       GUI.BeginFrame();
+ *       IF GUI.WindowBegin("Panneau", 40, 40, 320, 260, GUI.WINDOW_TITLE) THEN
+ *         IF GUI.Button("OK") THEN ... END;
+ *       END;
+ *       GUI.WindowEnd();
+ *       GUI.EndFrame()
+ *     END;
+ *     GUI.Shutdown()
+ *   END.
+ *
+ * Dependances runtime : oberon_gui.dll + SDL2.dll dans le PATH (build/bin ou
+ * %OBERON_HOME%\lib) — voir docs/DEPENDENCIES.md.
+ * ========================================================================== *)
 
 IMPORT SYSTEM, Out;
 
 CONST
-  (* flags de fenetre Nuklear, valeurs NK_WINDOW_xxx *)
-  WINDOW_BORDER*      = 1;
-  WINDOW_MOVABLE*     = 2;
-  WINDOW_SCALABLE*    = 4;
-  WINDOW_CLOSABLE*    = 8;
-  WINDOW_MINIMIZABLE* = 16;
-  WINDOW_NO_SCROLLBAR* = 32;
-  WINDOW_TITLE*       = 64;
+  (* flags de fenetre (valeurs Nuklear NK_WINDOW_xxx) *)
+  WINDOW_BORDER*       = 1;   (* bordure autour de la fenetre *)
+  WINDOW_MOVABLE*      = 2;   (* deplacable a la souris *)
+  WINDOW_SCALABLE*     = 4;   (* redimensionnable *)
+  WINDOW_CLOSABLE*     = 8;   (* croix de fermeture *)
+  WINDOW_MINIMIZABLE*  = 16;  (* bouton reduire *)
+  WINDOW_NO_SCROLLBAR* = 32;  (* pas de barre de defilement *)
+  WINDOW_TITLE*        = 64;  (* barre de titre forcee *)
 
 VAR
   lib: LONGINT;
@@ -32,7 +54,8 @@ VAR
   pButton, pLabel, pLabelColored, pCheckbox, pSliderInt, pProgress: LONGINT;
   pEditString, pComboBegin, pComboItem, pComboEnd: LONGINT;
 
-(* ---- helpers memoire C (acces octet par octet, PEEK/POKE = 8 octets) ---- *)
+(* ---- helpers memoire C : acces octet par octet (PEEK/POKE = 8 octets) -------
+ * Utilises uniquement pour le transfert texte Oberon (CHAR 32 bits) <-> C. *)
 
 PROCEDURE WriteByte(a, code: LONGINT);
 VAR base, sh: LONGINT;
@@ -51,15 +74,17 @@ BEGIN
   RETURN SYSTEM.BAND(SYSTEM.ROT(SYSTEM.PEEK(base), -sh), 255)
 END ReadByte;
 
-(* ---- couleurs ---- *)
+(* ---- couleur 0xRRGGBBAA --------------------------------------------------- *)
 
 PROCEDURE RGB*(r, g, b: INTEGER): LONGINT;
 BEGIN
   RETURN SYSTEM.LSH(r, 24) + SYSTEM.LSH(g, 16) + SYSTEM.LSH(b, 8) + 255
 END RGB;
 
-(* ---- cycle de vie ---- *)
+(* ---- cycle de vie --------------------------------------------------------- *)
 
+(* Cree la fenetre SDL de width x height avec le titre donne.
+ * Retourne 0 si OK, code d'erreur sinon. *)
 PROCEDURE Init*(width, height: INTEGER; title: ARRAY OF CHAR): INTEGER;
 VAR cp, rc: LONGINT;
 BEGIN
@@ -74,16 +99,19 @@ BEGIN
   SYSTEM.CALLC(pShutdown, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 END Shutdown;
 
+(* TRUE si l'utilisateur a ferme la fenetre (a tester dans la boucle). *)
 PROCEDURE ShouldClose*(): BOOLEAN;
 BEGIN
   RETURN SYSTEM.CALLC(pShouldClose, 0, 0, 0, 0, 0, 0, 0, 0, 0) # 0
 END ShouldClose;
 
+(* A appeler en debut de chaque iteration : pompe les evenements SDL. *)
 PROCEDURE BeginFrame*;
 BEGIN
   SYSTEM.CALLC(pBeginFrame, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 END BeginFrame;
 
+(* A appeler en fin de chaque iteration : rend la frame a l'ecran. *)
 PROCEDURE EndFrame*;
 BEGIN
   SYSTEM.CALLC(pEndFrame, 0, 0, 0, 0, 0, 0, 0, 0, 0)
@@ -94,8 +122,11 @@ BEGIN
   SYSTEM.CALLC(pSetBgColor, 1, rgba, 0, 0, 0, 0, 0, 0, 0)
 END SetBgColor;
 
-(* ---- fenetres ---- *)
+(* ---- fenetres ------------------------------------------------------------- *)
 
+(* Ouvre une fenetre Nuklear. Retourne TRUE si elle est visible cette frame.
+ * Ex : IF GUI.WindowBegin("Config", 40, 40, 300, 200,
+ *                         GUI.WINDOW_BORDER + GUI.WINDOW_TITLE) THEN ... *)
 PROCEDURE WindowBegin*(name: ARRAY OF CHAR; x, y, w, h, flags: INTEGER): BOOLEAN;
 VAR cp: LONGINT;
 BEGIN
@@ -108,8 +139,10 @@ BEGIN
   SYSTEM.CALLC(pWindowEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 END WindowEnd;
 
-(* ---- layout ---- *)
+(* ---- layout --------------------------------------------------------------- *)
 
+(* Ligne de widgets de hauteur fixe : LayoutRowStatic(30, 280, 1) = 1 widget
+ * de 280 px de large sur une ligne de 30 px de haut. *)
 PROCEDURE LayoutRowStatic*(height, itemWidth, cols: INTEGER);
 BEGIN
   SYSTEM.CALLC(pLayoutRow, 3, height, itemWidth, cols, 0, 0, 0, 0, 0)
@@ -120,8 +153,10 @@ BEGIN
   SYSTEM.CALLC(pSpacing, 1, cols, 0, 0, 0, 0, 0, 0, 0)
 END Spacing;
 
-(* ---- widgets ---- *)
+(* ---- widgets -------------------------------------------------------------- *)
 
+(* Bouton. Retourne TRUE uniquement dans la frame du clic.
+ * Ex : IF GUI.Button("Compiler") THEN ... END *)
 PROCEDURE Button*(label: ARRAY OF CHAR): BOOLEAN;
 VAR cp: LONGINT;
 BEGIN
@@ -145,48 +180,45 @@ BEGIN
   SYSTEM.FREE(cp)
 END LabelColored;
 
+(* Case a cocher. checked est mise a jour in-place.
+ * Retourne TRUE uniquement si la valeur a change cette frame (clic).
+ * Ex : IF GUI.Checkbox("son actif", checked) THEN ... END *)
 PROCEDURE Checkbox*(label: ARRAY OF CHAR; VAR checked: BOOLEAN): BOOLEAN;
-VAR cp, p, rc: LONGINT;
+VAR cp, rc: LONGINT;
 BEGIN
   cp := SYSTEM.CSTR(label);
-  p := SYSTEM.MALLOC(8);
-  IF checked THEN SYSTEM.POKE(p, 1) ELSE SYSTEM.POKE(p, 0) END;
-  rc := SYSTEM.CALLC(pCheckbox, 2, cp, p, 0, 0, 0, 0, 0, 0);
-  checked := SYSTEM.PEEK(p) # 0;
-  SYSTEM.FREE(p); SYSTEM.FREE(cp);
-  RETURN rc # 0   (* TRUE seulement si la valeur a change cette frame *)
+  rc := SYSTEM.CALLC(pCheckbox, 2, cp, SYSTEM.ADR(checked), 0, 0, 0, 0, 0, 0);
+  SYSTEM.FREE(cp);
+  RETURN rc # 0
 END Checkbox;
 
+(* Curseur entier [min..max]. val mise a jour in-place.
+ * Retourne TRUE si deplace cette frame.
+ * Ex : IF GUI.SliderInt("volume", 0, 100, 5, volume) THEN ... END *)
 PROCEDURE SliderInt*(label: ARRAY OF CHAR; min, max, step: INTEGER; VAR val: INTEGER): BOOLEAN;
-VAR cp, p, changed: LONGINT;
+VAR cp, rc: LONGINT;
 BEGIN
   cp := SYSTEM.CSTR(label);
-  p := SYSTEM.MALLOC(8);
-  SYSTEM.POKE(p, val);
-  changed := SYSTEM.CALLC(pSliderInt, 5, cp, min, max, p, step, 0, 0, 0);
-  val := SYSTEM.L2I(SYSTEM.PEEK(p));
-  SYSTEM.FREE(p); SYSTEM.FREE(cp);
-  RETURN changed # 0
+  rc := SYSTEM.CALLC(pSliderInt, 5, cp, min, max, SYSTEM.ADR(val), step, 0, 0, 0);
+  SYSTEM.FREE(cp);
+  RETURN rc # 0
 END SliderInt;
 
-(* Barre de progression. Si modifiable, VAR value est mise a jour si l'utilisateur
-   deplace la barre a la souris. *)
+(* Barre de progression value/max. Si modifiable, l'utilisateur peut la
+ * deplacer a la souris et value est mise a jour.
+ * Ex : GUI.Progress(vol, 100, TRUE) *)
 PROCEDURE Progress*(VAR value: LONGINT; max: LONGINT; modifiable: BOOLEAN);
-VAR p, m: LONGINT;
+VAR m: LONGINT;
 BEGIN
-  p := SYSTEM.MALLOC(8);
-  SYSTEM.POKE(p, value);
   IF modifiable THEN m := 1 ELSE m := 0 END;
-  SYSTEM.CALLC(pProgress, 3, p, max, m, 0, 0, 0, 0, 0);
-  value := SYSTEM.PEEK(p);
-  SYSTEM.FREE(p)
+  SYSTEM.CALLC(pProgress, 3, SYSTEM.ADR(value), max, m, 0, 0, 0, 0, 0)
 END Progress;
 
-(* Edition de texte in-place dans buf (ARRAY OF CHAR). Retourne TRUE si modifie.
-   Le buffer C est alloue, rempli octet par octet (CHAR = 32 bits cote Oberon),
-   puis recopie dans buf. *)
+(* Champ de texte editable, modifie in-place dans buf (ARRAY OF CHAR).
+ * Retourne TRUE uniquement si le contenu a change depuis le dernier appel.
+ * Note : CHAR Oberon = 32 bits, char C = 8 bits -> transfert via buffer C. *)
 PROCEDURE EditString*(VAR buf: ARRAY OF CHAR): BOOLEAN;
-VAR n, i, p, f: LONGINT;
+VAR n, p, f: LONGINT;
     j: INTEGER;
 BEGIN
   n := LEN(buf);
@@ -208,26 +240,28 @@ BEGIN
   RETURN f # 0
 END EditString;
 
-(* Combo box. itemsCsv = "item1\nitem2\n..." ; selected = index courant (VAR). *)
+(* Combo box. itemsCsv = "item1\nitem2\n..." ; selected = index courant (VAR).
+ * Retourne TRUE si le popup est ouvert cette frame.
+ * Ex :
+ *   IF GUI.ComboBegin("choix1\nchoix2\nchoix3", sel, 150, 100) THEN
+ *     IF GUI.ComboItem("choix1", 0, sel) THEN ... END;
+ *     ...
+ *     GUI.ComboEnd()
+ *   END *)
 PROCEDURE ComboBegin*(itemsCsv: ARRAY OF CHAR; VAR selected: INTEGER; w, h: INTEGER): BOOLEAN;
-VAR cp, p: LONGINT;
+VAR cp: LONGINT;
 BEGIN
   cp := SYSTEM.CSTR(itemsCsv);
-  p := SYSTEM.MALLOC(8);
-  SYSTEM.POKE(p, selected);
-  RETURN SYSTEM.CALLC(pComboBegin, 4, cp, p, w, h, 0, 0, 0, 0) # 0
+  RETURN SYSTEM.CALLC(pComboBegin, 4, cp, SYSTEM.ADR(selected), w, h, 0, 0, 0, 0) # 0
 END ComboBegin;
 
 PROCEDURE ComboItem*(label: ARRAY OF CHAR; index: INTEGER; VAR selected: INTEGER): BOOLEAN;
-VAR cp, p, clicked: LONGINT;
+VAR cp, rc: LONGINT;
 BEGIN
   cp := SYSTEM.CSTR(label);
-  p := SYSTEM.MALLOC(8);
-  SYSTEM.POKE(p, selected);
-  clicked := SYSTEM.CALLC(pComboItem, 3, cp, index, p, 0, 0, 0, 0, 0);
-  selected := SYSTEM.L2I(SYSTEM.PEEK(p));
-  SYSTEM.FREE(p); SYSTEM.FREE(cp);
-  RETURN clicked # 0
+  rc := SYSTEM.CALLC(pComboItem, 3, cp, index, SYSTEM.ADR(selected), 0, 0, 0, 0, 0);
+  SYSTEM.FREE(cp);
+  RETURN rc # 0
 END ComboItem;
 
 PROCEDURE ComboEnd*;
@@ -238,7 +272,7 @@ END ComboEnd;
 BEGIN
   lib := SYSTEM.LOADLIB("oberon_gui.dll");
   IF lib = 0 THEN
-    Out.String("GUI: oberon_gui.dll introuvable (verifier %OBERON_HOME%\lib dans le PATH)");
+    Out.String("GUI: oberon_gui.dll introuvable (verifier build/bin ou %OBERON_HOME%\lib dans le PATH)");
     Out.Ln;
     HALT(2)
   END;
