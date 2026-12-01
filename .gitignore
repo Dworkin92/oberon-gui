@@ -1,0 +1,3 @@
+build/bin/*.dll
+build/bin/*.obc
+build/lib/*.obc

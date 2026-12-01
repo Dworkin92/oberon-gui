@@ -1,16 +1,28 @@
 #!/bin/bash
 # Lance la demo HelloGUI. Usage : ./run.sh   (depuis n'importe quel dossier)
-# Pose automatiquement OBERON_HOME et le PATH (bin + lib pour les DLL).
+# OBERON_HOME pointe sur l'installation Oberon (C:\Local\Tools\oberon).
+# Les DLL du projet (oberon_gui.dll, SDL2.dll) sont dans build/bin,
+# le module GUI dans build/lib : on les ajoute au PATH / OBERON_PATH.
 
-OBERON_HOME="/c/Local/Tools/oberon"
-export OBERON_HOME
-# Git Bash/MSys2 : chemins POSIX pour le PATH
-export PATH="$OBERON_HOME/bin:$OBERON_HOME/lib:$PATH"
+ROOT="$(cd "$(dirname "$0")" && pwd)"
 
-cd "$(dirname "$0")"
+export OBERON_HOME="/c/Local/Tools/oberon"
+export PATH="$OBERON_HOME/bin:$OBERON_HOME/lib:$ROOT/build/bin:$PATH"
+export OBERON_PATH="$ROOT/build/lib"
+
+cd "$ROOT"
 
 # compile si besoin
-[ -f examples/HelloGUI.obc ] || obc examples/HelloGUI.Mod
-[ -f lib/GUI.obc ] || obc lib/GUI.Mod
+[ -f build/bin/oberon_gui.dll ] || {
+  GCC=/c/Local/Tools/mingw64-16.2.0/bin/gcc.exe
+  $GCC -shared -O2 -o build/bin/oberon_gui.dll src/oberon_gui.c \
+    -I/c/Local/Tools/SDL2/include/SDL2 -I/c/Local/Tools/Nuklear \
+    -I/c/Local/Tools/Nuklear/demo/sdl_renderer \
+    -L/c/Local/Tools/SDL2/lib -lSDL2 -mwindows \
+    -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lversion -luuid -lshell32 -lsetupapi
+  cp /c/Local/Tools/SDL2/bin/SDL2.dll build/bin/
+}
+[ -f build/lib/GUI.obc ] || obc src/GUI.Mod -o build/lib/GUI.obc
+[ -f build/bin/HelloGUI.obc ] || obc examples/HelloGUI.Mod -o build/bin/HelloGUI.obc
 
-obvm examples/HelloGUI.obc "$@"
+obvm build/bin/HelloGUI.obc "$@"

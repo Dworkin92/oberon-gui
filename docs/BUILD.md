@@ -1,39 +1,63 @@
 # Build de oberon-gui
 
+## Layout
+
+```
+├── src/           sources : oberon_gui.c (glue C), GUI.Mod (binding Oberon)
+├── examples/      programmes de demo
+├── build/
+│   ├── bin/       binaires + DLL : oberon_gui.dll, SDL2.dll, HelloGUI.obc
+│   ├── lib/       distribution : GUI.Mod, GUI.obc
+│   └── include/   headers eventuels
+└── docs/
+```
+
+`OBERON_HOME` pointe sur l'installation Oberon (`C:\Local\Tools\oberon`) —
+aucune copie d'Oberon dans ce projet.
+
 ## Pré-requis
 
-- Compilateur Oberon installé dans `%OBERON_HOME%` (voir `docs/INSTALL_OBERON.md`)
-- `SDL2.dll` et `oberon_gui.dll` dans `%OBERON_HOME%\lib` (dans le `PATH`)
-- Winlibs MinGW (`gcc`) pour compiler la glue C : `C:\Local\Tools\mingw64-16.2.0\bin\gcc.exe`
+- Oberon installé dans `%OBERON_HOME%` (voir `docs/INSTALL_OBERON.md`)
+- Winlibs MinGW : `C:\Local\Tools\mingw64-16.2.0\bin\gcc.exe`
 - SDL2 dev : `C:\Local\Tools\SDL2` — Nuklear : `C:\Local\Tools\Nuklear`
 
-## 1. Compiler la glue C (oberon_gui.dll)
+## Tout compiler d'un coup
 
 ```bash
-cd oberon-gui
+./run.sh        # compile si besoin, puis lance la demo
+```
+
+Ou manuellement :
+
+```bash
+export OBERON_HOME=/c/Local/Tools/oberon
+export PATH="$OBERON_HOME/bin:$OBERON_HOME/lib:$PATH"
+
+# 1. glue C -> build/bin/oberon_gui.dll
 GCC=/c/Local/Tools/mingw64-16.2.0/bin/gcc.exe
-$GCC -shared -O2 -o build/oberon_gui.dll src/oberon_gui.c \
-  -I/c/Local/Tools/SDL2/include/SDL2 \
-  -I/c/Local/Tools/Nuklear \
+$GCC -shared -O2 -o build/bin/oberon_gui.dll src/oberon_gui.c \
+  -I/c/Local/Tools/SDL2/include/SDL2 -I/c/Local/Tools/Nuklear \
   -I/c/Local/Tools/Nuklear/demo/sdl_renderer \
   -L/c/Local/Tools/SDL2/lib -lSDL2 -mwindows \
   -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lversion -luuid -lshell32 -lsetupapi
-cp build/oberon_gui.dll "$OBERON_HOME/lib/"
+cp /c/Local/Tools/SDL2/bin/SDL2.dll build/bin/
+
+# 2. binding Oberon -> build/lib/GUI.obc
+obc src/GUI.Mod -o build/lib/GUI.obc
+cp src/GUI.Mod build/lib/
+
+# 3. exemple -> build/bin/HelloGUI.obc
+export OBERON_PATH="$PWD/build/lib"
+obc examples/HelloGUI.Mod -o build/bin/HelloGUI.obc
 ```
 
-Linux : `gcc -shared -fPIC -O2 -o liboberon_gui.so src/oberon_gui.c $(sdl2-config --cflags --libs) -I nuklear -I nuklear/demo/sdl_renderer`
-
-## 2. Compiler le binding Oberon (GUI.Mod)
+## Lancer
 
 ```bash
-export PATH="$OBERON_HOME/bin:$OBERON_HOME/lib:$PATH"
-obc lib/GUI.Mod
-cp lib/GUI.obc "$OBERON_HOME/lib/"
+export PATH="$OBERON_HOME/bin:$OBERON_HOME/lib:$PWD/build/bin:$PATH"
+export OBERON_PATH="$PWD/build/lib"
+obvm build/bin/HelloGUI.obc
 ```
 
-## 3. Compiler et lancer un exemple
-
-```bash
-obc examples/HelloGUI.Mod
-obvm examples/HelloGUI.obc
-```
+Linux : remplacer la DLL par `liboberon_gui.so` :
+`gcc -shared -fPIC -O2 -o build/bin/liboberon_gui.so src/oberon_gui.c $(sdl2-config --cflags --libs) -I nuklear -I nuklear/demo/sdl_renderer`
