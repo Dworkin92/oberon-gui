@@ -104,7 +104,7 @@ END ColOf;
 
 PROCEDURE Preview;
 VAR seg: ARRAY MaxSeg OF Syntax.Seg;
-    n, i, ls, ll: INTEGER;
+    n, i, k, ls, ll: INTEGER;
     inComment: BOOLEAN;
     line, tmp: ARRAY 256 OF CHAR;
 BEGIN
@@ -121,10 +121,10 @@ BEGIN
     GUI.LayoutRowBegin(16);
     IF n = 0 THEN GUI.LayoutRowPush(8); GUI.LabelColored(" ", colNormal); GUI.LayoutRowPush(8)
     ELSE
-      FOR i := 0 TO n - 1 DO
-        CopyRange(line, seg[i].start, seg[i].len, tmp);
-        GUI.LayoutRowPush(seg[i].len * 7 + 2);
-        GUI.LabelColored(tmp, ColOf(seg[i].kind))
+      FOR k := 0 TO n - 1 DO
+        CopyRange(line, seg[k].start, seg[k].len, tmp);
+        GUI.LayoutRowPush(seg[k].len * 7 + 2);
+        GUI.LabelColored(tmp, ColOf(seg[k].kind))
       END
     END;
     GUI.LayoutRowEnd()

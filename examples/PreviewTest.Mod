@@ -23,7 +23,7 @@ BEGIN
   END
 END ColOf;
 PROCEDURE Preview;
-VAR seg: ARRAY 64 OF Syntax.Seg; n, i, ls, ll: INTEGER; inComment: BOOLEAN;
+VAR seg: ARRAY 64 OF Syntax.Seg; n, i, k, ls, ll: INTEGER; inComment: BOOLEAN;
     line, tmp: ARRAY 256 OF CHAR;
 BEGIN
   inComment := FALSE; i := 0;
@@ -34,10 +34,10 @@ BEGIN
     IF code[i] = CHR(10) THEN INC(i) END;
     Syntax.Tokenize(line, inComment, seg, n);
     GUI.LayoutRowBegin(16);
-    FOR i := 0 TO n - 1 DO
-      CopyRange(line, seg[i].start, seg[i].len, tmp);
-      GUI.LayoutRowPush(seg[i].len * 7 + 2);
-      GUI.LabelColored(tmp, ColOf(seg[i].kind))
+    FOR k := 0 TO n - 1 DO
+      CopyRange(line, seg[k].start, seg[k].len, tmp);
+      GUI.LayoutRowPush(seg[k].len * 7 + 2);
+      GUI.LabelColored(tmp, ColOf(seg[k].kind))
     END;
     GUI.LayoutRowEnd()
   END
