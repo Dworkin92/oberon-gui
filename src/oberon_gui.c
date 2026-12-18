@@ -255,6 +255,31 @@ OG_EXPORT int OG_EditString(char* bufPtr, int bufSize)
     return changed;
 }
 
+/* Editeur de texte MULTILIGNE (NK_EDIT_BOX : multiligne + selection + copier/coller + tab).
+ * bufPtr = buffer C, modifie in-place. Retourne 1 si le contenu a change. */
+OG_EXPORT int OG_TextEdit(char* bufPtr, int bufSize)
+{
+    nk_flags f;
+    int changed;
+    if (!g_ctx || !bufPtr || bufSize <= 1) return 0;
+    f = nk_edit_string_zero_terminated(g_ctx, NK_EDIT_BOX, bufPtr, bufSize - 1, nk_filter_default);
+    if (!g_editInit) { changed = 0; g_editInit = 1; }
+    else changed = (strncmp(bufPtr, g_lastEdit, sizeof(g_lastEdit)) != 0) ? 1 : 0;
+    if (bufSize < (int)sizeof(g_lastEdit))
+        memcpy(g_lastEdit, bufPtr, bufSize), g_lastEdit[bufSize] = 0;
+    else {
+        memcpy(g_lastEdit, bufPtr, sizeof(g_lastEdit) - 1);
+        g_lastEdit[sizeof(g_lastEdit) - 1] = 0;
+    }
+    return changed;
+}
+
+/* Label multiligne (retours a la ligne affiches, texte wrappe). */
+OG_EXPORT void OG_LabelWrap(const char* text)
+{
+    if (g_ctx) nk_label_wrap(g_ctx, text ? text : "");
+}
+
 /* Combo box. itemsCsv = "item1\nitem2\nitem3" (separateur \n).
  * selectedPtr = adresse d'un LONGINT contenant l'index courant.
  * w, h = taille du popup. Retourne 1 si le popup est ouvert. */

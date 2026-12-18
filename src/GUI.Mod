@@ -52,7 +52,8 @@ VAR
   pInit, pShutdown, pShouldClose, pBeginFrame, pEndFrame, pSetBgColor: LONGINT;
   pWindowBegin, pWindowEnd, pLayoutRow, pSpacing: LONGINT;
   pButton, pLabel, pLabelColored, pCheckbox, pSliderInt, pProgress: LONGINT;
-  pEditString, pComboBegin, pComboItem, pComboEnd: LONGINT;
+  pEditString, pTextEdit, pLabelWrap: LONGINT;
+  pComboBegin, pComboItem, pComboEnd: LONGINT;
 
 (* ---- helpers memoire C : acces octet par octet (PEEK/POKE = 8 octets) -------
  * Utilises uniquement pour le transfert texte Oberon (CHAR 32 bits) <-> C. *)
@@ -214,10 +215,11 @@ BEGIN
   SYSTEM.CALLC(pProgress, 3, SYSTEM.ADR(value), max, m, 0, 0, 0, 0, 0)
 END Progress;
 
-(* Champ de texte editable, modifie in-place dans buf (ARRAY OF CHAR).
- * Retourne TRUE uniquement si le contenu a change depuis le dernier appel.
- * Note : CHAR Oberon = 32 bits, char C = 8 bits -> transfert via buffer C. *)
-PROCEDURE EditString*(VAR buf: ARRAY OF CHAR): BOOLEAN;
+(* Transfert buf (ARRAY OF CHAR Oberon, CHAR=32 bits) <-> buffer C (char 8 bits),
+ * appel de la fonction C fn sur ce buffer, recopie dans buf.
+ * Retourne le resultat de l'appel C. Note : un seul buffer C partage entre
+ * EditString et TextEdit est suffisant (appels jamais imbriques). *)
+PROCEDURE EditCommon(VAR buf: ARRAY OF CHAR; fn: LONGINT): LONGINT;
 VAR n, p, f: LONGINT;
     j: INTEGER;
 BEGIN
@@ -229,7 +231,7 @@ BEGIN
     INC(j)
   END;
   WriteByte(p + n, 0);
-  f := SYSTEM.CALLC(pEditString, 2, p, n, 0, 0, 0, 0, 0, 0);
+  f := SYSTEM.CALLC(fn, 2, p, n, 0, 0, 0, 0, 0, 0);
   j := 0;
   WHILE (j < n) & (ReadByte(p + j) # 0) DO
     buf[j] := CHR(SYSTEM.L2I(ReadByte(p + j)));
@@ -237,8 +239,35 @@ BEGIN
   END;
   buf[j] := 0X;
   SYSTEM.FREE(p);
-  RETURN f # 0
+  RETURN f
+END EditCommon;
+
+(* Champ de texte MONO-LIGNE, modifie in-place dans buf.
+ * Retourne TRUE uniquement si le contenu a change depuis le dernier appel.
+ * Ex : IF GUI.EditString(buf) THEN ... END *)
+PROCEDURE EditString*(VAR buf: ARRAY OF CHAR): BOOLEAN;
+BEGIN
+  RETURN EditCommon(buf, pEditString) # 0
 END EditString;
+
+(* Editeur de texte MULTILIGNE (selection, copier/coller, tab, retours a la ligne).
+ * Modifie in-place dans buf. Retourne TRUE si le contenu a change.
+ * Ex : IF GUI.TextEdit(code) THEN dirty := TRUE END *)
+PROCEDURE TextEdit*(VAR buf: ARRAY OF CHAR): BOOLEAN;
+BEGIN
+  RETURN EditCommon(buf, pTextEdit) # 0
+END TextEdit;
+
+(* Label multiligne : les \n de text sont affiches comme des retours a la ligne,
+ * le texte est wrappe dans la fenetre. Ideal pour une console de log.
+ * Ex : GUI.LabelWrap(log) *)
+PROCEDURE LabelWrap*(text: ARRAY OF CHAR);
+VAR cp: LONGINT;
+BEGIN
+  cp := SYSTEM.CSTR(text);
+  SYSTEM.CALLC(pLabelWrap, 1, cp, 0, 0, 0, 0, 0, 0, 0);
+  SYSTEM.FREE(cp)
+END LabelWrap;
 
 (* Combo box. itemsCsv = "item1\nitem2\n..." ; selected = index courant (VAR).
  * Retourne TRUE si le popup est ouvert cette frame.
@@ -293,6 +322,8 @@ BEGIN
   pSliderInt   := SYSTEM.SYMBOL(lib, "OG_SliderInt");
   pProgress    := SYSTEM.SYMBOL(lib, "OG_Progress");
   pEditString  := SYSTEM.SYMBOL(lib, "OG_EditString");
+  pTextEdit    := SYSTEM.SYMBOL(lib, "OG_TextEdit");
+  pLabelWrap   := SYSTEM.SYMBOL(lib, "OG_LabelWrap");
   pComboBegin  := SYSTEM.SYMBOL(lib, "OG_ComboBegin");
   pComboItem   := SYSTEM.SYMBOL(lib, "OG_ComboItem");
   pComboEnd    := SYSTEM.SYMBOL(lib, "OG_ComboEnd")
