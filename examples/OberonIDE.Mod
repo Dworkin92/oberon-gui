@@ -118,9 +118,11 @@ BEGIN
     IF code[i] = CHR(10) THEN INC(i) END;
     (* tokenize et affiche la ligne coloree *)
     Syntax.Tokenize(line, inComment, seg, n);
-    GUI.LayoutRowBegin(16);
-    IF n = 0 THEN GUI.LayoutRowPush(8); GUI.LabelColored(" ", colNormal); GUI.LayoutRowPush(8)
+    IF n = 0 THEN
+      GUI.LayoutRowBegin(16, 1);
+      GUI.LayoutRowPush(8); GUI.LabelColored(" ", colNormal)
     ELSE
+      GUI.LayoutRowBegin(16, n);
       FOR k := 0 TO n - 1 DO
         CopyRange(line, seg[k].start, seg[k].len, tmp);
         GUI.LayoutRowPush(GUI.TextWidth(tmp) + 2);

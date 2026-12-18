@@ -33,11 +33,15 @@ BEGIN
     CopyRange(code, ls, ll, line);
     IF code[i] = CHR(10) THEN INC(i) END;
     Syntax.Tokenize(line, inComment, seg, n);
-    GUI.LayoutRowBegin(16);
-    FOR k := 0 TO n - 1 DO
-      CopyRange(line, seg[k].start, seg[k].len, tmp);
-      GUI.LayoutRowPush(GUI.TextWidth(tmp) + 2);
-      GUI.LabelColored(tmp, ColOf(seg[k].kind))
+    IF n = 0 THEN
+      GUI.LayoutRowBegin(16, 1); GUI.LayoutRowPush(8); GUI.LabelColored(" ", colNorm)
+    ELSE
+      GUI.LayoutRowBegin(16, n);
+      FOR k := 0 TO n - 1 DO
+        CopyRange(line, seg[k].start, seg[k].len, tmp);
+        GUI.LayoutRowPush(GUI.TextWidth(tmp) + 2);
+        GUI.LabelColored(tmp, ColOf(seg[k].kind))
+      END
     END;
     GUI.LayoutRowEnd()
   END

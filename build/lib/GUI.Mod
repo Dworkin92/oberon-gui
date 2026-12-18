@@ -156,10 +156,14 @@ BEGIN
 END Spacing;
 
 (* Ligne dynamique : plusieurs widgets de largeurs differentes sur UNE ligne.
- * Ex : GUI.LayoutRowBegin(20); GUI.LabelColored("if", bleu); GUI.LayoutRowPush(30);
- *      GUI.LabelColored(" x", blanc); GUI.LayoutRowPush(50); GUI.LayoutRowEnd() *)
-PROCEDURE LayoutRowBegin*(height: INTEGER);
-BEGIN SYSTEM.CALLC(pRowBegin, 1, height, 0, 0, 0, 0, 0, 0, 0) END LayoutRowBegin;
+ * cols = nombre de widgets de la ligne (l'espace utilisable diminue avec cols).
+ * Largeur de chaque widget : preferer GUI.TextWidth(s) au lieu d'une estimation.
+ * Ex : GUI.LayoutRowBegin(16, 2);
+ *      GUI.LayoutRowPush(GUI.TextWidth("if") + 2); GUI.LabelColored("if", bleu);
+ *      GUI.LayoutRowPush(GUI.TextWidth(" x") + 2); GUI.LabelColored(" x", blanc);
+ *      GUI.LayoutRowEnd() *)
+PROCEDURE LayoutRowBegin*(height, cols: INTEGER);
+BEGIN SYSTEM.CALLC(pRowBegin, 2, height, cols, 0, 0, 0, 0, 0, 0) END LayoutRowBegin;
 
 PROCEDURE LayoutRowPush*(width: INTEGER);
 BEGIN SYSTEM.CALLC(pRowPush, 1, width, 0, 0, 0, 0, 0, 0, 0) END LayoutRowPush;

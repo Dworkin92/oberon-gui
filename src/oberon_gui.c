@@ -176,11 +176,12 @@ OG_EXPORT void OG_Spacing(int cols)
 
 /* Ligne dynamique : Begin(h) puis Push(w) avant chaque widget, puis End().
  * Permet de mettre plusieurs labels de largeurs differentes sur UNE ligne. */
-OG_EXPORT void OG_LayoutRowBegin(int height)
+OG_EXPORT void OG_LayoutRowBegin(int height, int cols)
 {
-    /* cols = max widgets par ligne ; le tableau interne row.ratio est de taille
-     * fixee (NK_WINDOW_MAX impulse) : 1024 cassait le rendu, 64 suffit. */
-    if (g_ctx) nk_layout_row_begin(g_ctx, NK_DYNAMIC, (float)height, 64);
+    /* cols = nombre de widgets de la ligne : l'espace utilisable est
+     * width - padding - spacing*(cols-1), donc un cols trop grand reduit
+     * la largeur allouee a chaque widget. */
+    if (g_ctx) nk_layout_row_begin(g_ctx, NK_DYNAMIC, (float)height, cols);
 }
 
 OG_EXPORT void OG_LayoutRowPush(int width)
