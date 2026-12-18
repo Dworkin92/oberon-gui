@@ -79,7 +79,10 @@ BEGIN
   WHILE line[i] # 0X DO
     c := line[i];
     IF (c = CHR(32)) OR (c = CHR(9)) OR (c = CHR(13)) THEN
-      INC(i)  (* espaces : ignores *)
+      (* espaces : un segment NORMAL par suite d'espaces (garde l'indentation) *)
+      start := i;
+      WHILE (line[i] = CHR(32)) OR (line[i] = CHR(9)) OR (line[i] = CHR(13)) DO INC(i) END;
+      AddSeg(seg, n, NORMAL, start, i - start)
     ELSIF c = '"' THEN  (* debut chaine *)
       start := i; INC(i);
       WHILE (line[i] # 0X) & (line[i] # '"') DO INC(i) END;
