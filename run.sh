@@ -13,8 +13,8 @@ export OBERON_PATH="$ROOT/build/lib"
 
 cd "$ROOT"
 
-# compile si besoin
-[ -f build/bin/oberon_gui.dll ] || {
+# compile si besoin : DLL absente OU plus vieille que la source
+[ -f build/bin/oberon_gui.dll ] && [ build/bin/oberon_gui.dll -nt src/oberon_gui.c ] || {
   GCC=/c/Local/Tools/mingw64-16.2.0/bin/gcc.exe
   $GCC -shared -O2 -o build/bin/oberon_gui.dll src/oberon_gui.c \
     -I/c/Local/Tools/SDL2/include/SDL2 -I/c/Local/Tools/Nuklear \

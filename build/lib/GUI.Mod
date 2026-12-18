@@ -368,8 +368,14 @@ BEGIN
   pComboEnd    := SYSTEM.SYMBOL(lib, "OG_ComboEnd");
 
   (* verification : une DLL trop ancienne rendrait SYMBOL = 0 et CALLC(0,...) segfault.
-   * On avise proprement a la place. *)
-  IF (pInit = 0) OR (pButton = 0) OR (pTextEdit = 0) OR (pLabelWrap = 0) THEN
+   * On avise proprement a la place. Tous les symboles sont verifies. *)
+  IF (pInit = 0) OR (pShutdown = 0) OR (pShouldClose = 0) OR (pBeginFrame = 0) OR
+     (pEndFrame = 0) OR (pSetBgColor = 0) OR (pWindowBegin = 0) OR (pWindowEnd = 0) OR
+     (pLayoutRow = 0) OR (pSpacing = 0) OR (pRowBegin = 0) OR (pRowPush = 0) OR
+     (pRowEnd = 0) OR (pButton = 0) OR (pLabel = 0) OR (pLabelColored = 0) OR
+     (pCheckbox = 0) OR (pSliderInt = 0) OR (pProgress = 0) OR (pEditString = 0) OR
+     (pTextEdit = 0) OR (pLabelWrap = 0) OR (pComboBegin = 0) OR (pComboItem = 0) OR
+     (pComboEnd = 0) THEN
     Out.String("GUI: oberon_gui.dll trop ancienne (OG_TextEdit/OG_LabelWrap manquants ?)");
     Out.Ln;
     Out.String("      recompiler la DLL : voir docs/BUILD.md, et verifier que build/bin");
