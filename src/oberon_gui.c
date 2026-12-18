@@ -178,12 +178,20 @@ OG_EXPORT void OG_Spacing(int cols)
  * Permet de mettre plusieurs labels de largeurs differentes sur UNE ligne. */
 OG_EXPORT void OG_LayoutRowBegin(int height)
 {
-    if (g_ctx) nk_layout_row_begin(g_ctx, NK_DYNAMIC, (float)height, 1024);
+    /* cols = max widgets par ligne ; le tableau interne row.ratio est de taille
+     * fixee (NK_WINDOW_MAX impulse) : 1024 cassait le rendu, 64 suffit. */
+    if (g_ctx) nk_layout_row_begin(g_ctx, NK_DYNAMIC, (float)height, 64);
 }
 
 OG_EXPORT void OG_LayoutRowPush(int width)
 {
-    if (g_ctx) nk_layout_row_push(g_ctx, (float)width);
+    /* En NK_DYNAMIC, nk_layout_row_push attend une RATIO (0..1) de la largeur
+     * de la zone de contenu, pas des pixels : on convertit. */
+    if (g_ctx) {
+        struct nk_rect r = nk_window_get_content_region(g_ctx);
+        float ratio = (r.w > 0) ? (float)width / r.w : 0.0f;
+        nk_layout_row_push(g_ctx, ratio);
+    }
 }
 
 OG_EXPORT void OG_LayoutRowEnd(void)
@@ -335,4 +343,30 @@ OG_EXPORT int OG_ComboItem(const char* label, int index, long long* selectedPtr)
 OG_EXPORT void OG_ComboEnd(void)
 {
     if (g_ctx) nk_combo_end(g_ctx);
+}
+
+/* DEBUG temporaire : dump du framebuffer en PPM apres EndFrame */
+OG_EXPORT int OG_DumpFrame(const char* path)
+{
+    SDL_Surface* big;
+    FILE* f;
+    int x, y, w, h;
+    if (!g_ren) return 1;
+    SDL_GetRendererOutputSize(g_ren, &w, &h);
+    big = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_RGB24);
+    if (!big) return 2;
+    if (SDL_RenderReadPixels(g_ren, NULL, SDL_PIXELFORMAT_RGB24, big->pixels, big->pitch) != 0) {
+        SDL_FreeSurface(big); return 3;
+    }
+    f = fopen(path, "wb");
+    if (!f) { SDL_FreeSurface(big); return 4; }
+    fprintf(f, "P6\n%d %d\n255\n", w, h);
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w; x++) {
+            Uint8* p = (Uint8*)big->pixels + y * big->pitch + x * 3;
+            fputc(p[0], f); fputc(p[1], f); fputc(p[2], f);
+        }
+    fclose(f);
+    SDL_FreeSurface(big);
+    return 0;
 }
