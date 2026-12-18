@@ -11,7 +11,7 @@ set OBERON_PATH=%ROOT%build\lib
 
 cd /d %ROOT%
 
-if /I "%~1"=="OberonIDE" (set PROG=OberonIDE) else (set PROG=HelloGUI)
+if "%~1"=="" (set PROG=HelloGUI) else (set PROG=%~1)
 
 if not exist build\bin\%PROG%.obc obc examples\%PROG%.Mod -o build\bin\%PROG%.obc
 if not exist build\lib\GUI.obc obc src\GUI.Mod -o build\lib\GUI.obc

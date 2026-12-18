@@ -1,0 +1,59 @@
+MODULE PreviewTest;
+(* Test isole : le panneau apercu colore seul (Syntax + LabelColored + RowDynamic). *)
+IMPORT GUI, Syntax;
+VAR code: ARRAY 2048 OF CHAR;
+    colKw, colStr, colCmt, colNum, colNorm: LONGINT;
+PROCEDURE CopyRange(src: ARRAY OF CHAR; start, len: INTEGER; VAR dst: ARRAY OF CHAR);
+VAR i, j: INTEGER;
+BEGIN
+  j := 0; i := start;
+  WHILE (i < start + len) & (src[i] # 0X) & (j < LEN(dst) - 1) DO
+    dst[j] := src[i]; INC(i); INC(j)
+  END;
+  dst[j] := 0X
+END CopyRange;
+PROCEDURE ColOf(kind: INTEGER): LONGINT;
+BEGIN
+  CASE kind OF
+    Syntax.KEYWORD: RETURN colKw
+  | Syntax.STRING:  RETURN colStr
+  | Syntax.COMMENT: RETURN colCmt
+  | Syntax.NUMBER:  RETURN colNum
+  ELSE RETURN colNorm
+  END
+END ColOf;
+PROCEDURE Preview;
+VAR seg: ARRAY 64 OF Syntax.Seg; n, i, ls, ll: INTEGER; inComment: BOOLEAN;
+    line, tmp: ARRAY 256 OF CHAR;
+BEGIN
+  inComment := FALSE; i := 0;
+  WHILE code[i] # 0X DO
+    ls := i; ll := 0;
+    WHILE (code[i] # 0X) & (code[i] # CHR(10)) DO INC(i); INC(ll) END;
+    CopyRange(code, ls, ll, line);
+    IF code[i] = CHR(10) THEN INC(i) END;
+    Syntax.Tokenize(line, inComment, seg, n);
+    GUI.LayoutRowBegin(16);
+    FOR i := 0 TO n - 1 DO
+      CopyRange(line, seg[i].start, seg[i].len, tmp);
+      GUI.LayoutRowPush(seg[i].len * 7 + 2);
+      GUI.LabelColored(tmp, ColOf(seg[i].kind))
+    END;
+    GUI.LayoutRowEnd()
+  END
+END Preview;
+BEGIN
+  code := "MODULE Test;\nVAR n: INTEGER; (* demo *)\nBEGIN\n  n := 42;\n  IF n > 0 THEN Out.String(\"oui\") END\nEND Test.\n";
+  colNorm := GUI.RGB(210,210,210); colKw := GUI.RGB(130,170,255);
+  colStr := GUI.RGB(130,220,130); colCmt := GUI.RGB(140,140,140); colNum := GUI.RGB(235,170,90);
+  IF GUI.Init(600, 400, "PreviewTest") # 0 THEN HALT(1) END;
+  WHILE ~GUI.ShouldClose() DO
+    GUI.BeginFrame();
+    IF GUI.WindowBegin("Apercu", 20, 20, 560, 360, GUI.WINDOW_BORDER + GUI.WINDOW_TITLE) THEN
+      Preview()
+    END;
+    GUI.WindowEnd();
+    GUI.EndFrame()
+  END;
+  GUI.Shutdown()
+END PreviewTest.
