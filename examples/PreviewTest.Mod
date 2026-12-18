@@ -43,7 +43,7 @@ BEGIN
   END
 END Preview;
 BEGIN
-  code := "MODULE Test;\nVAR n: INTEGER; (* demo *)\nBEGIN\n  n := 42;\n  IF n > 0 THEN Out.String(\"oui\") END\nEND Test.\n";
+  code := "MODULE Test;\nVAR n: INTEGER; (* demo *)\nBEGIN\n  n := 42;\n  IF n > 0 THEN Out.String(""oui"") END\nEND Test.\n";
   colNorm := GUI.RGB(210,210,210); colKw := GUI.RGB(130,170,255);
   colStr := GUI.RGB(130,220,130); colCmt := GUI.RGB(140,140,140); colNum := GUI.RGB(235,170,90);
   IF GUI.Init(600, 400, "PreviewTest") # 0 THEN HALT(1) END;
