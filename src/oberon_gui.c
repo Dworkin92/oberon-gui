@@ -174,6 +174,23 @@ OG_EXPORT void OG_Spacing(int cols)
     if (g_ctx) nk_spacing(g_ctx, cols);
 }
 
+/* Ligne dynamique : Begin(h) puis Push(w) avant chaque widget, puis End().
+ * Permet de mettre plusieurs labels de largeurs differentes sur UNE ligne. */
+OG_EXPORT void OG_LayoutRowBegin(int height)
+{
+    if (g_ctx) nk_layout_row_begin(g_ctx, NK_DYNAMIC, (float)height, 1024);
+}
+
+OG_EXPORT void OG_LayoutRowPush(int width)
+{
+    if (g_ctx) nk_layout_row_push(g_ctx, (float)width);
+}
+
+OG_EXPORT void OG_LayoutRowEnd(void)
+{
+    if (g_ctx) nk_layout_row_end(g_ctx);
+}
+
 /* ============================================================================
  * Widgets
  * ==========================================================================*/

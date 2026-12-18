@@ -51,6 +51,7 @@ VAR
   lib: LONGINT;
   pInit, pShutdown, pShouldClose, pBeginFrame, pEndFrame, pSetBgColor: LONGINT;
   pWindowBegin, pWindowEnd, pLayoutRow, pSpacing: LONGINT;
+  pRowBegin, pRowPush, pRowEnd: LONGINT;
   pButton, pLabel, pLabelColored, pCheckbox, pSliderInt, pProgress: LONGINT;
   pEditString, pTextEdit, pLabelWrap: LONGINT;
   pComboBegin, pComboItem, pComboEnd: LONGINT;
@@ -153,6 +154,18 @@ PROCEDURE Spacing*(cols: INTEGER);
 BEGIN
   SYSTEM.CALLC(pSpacing, 1, cols, 0, 0, 0, 0, 0, 0, 0)
 END Spacing;
+
+(* Ligne dynamique : plusieurs widgets de largeurs differentes sur UNE ligne.
+ * Ex : GUI.LayoutRowBegin(20); GUI.LabelColored("if", bleu); GUI.LayoutRowPush(30);
+ *      GUI.LabelColored(" x", blanc); GUI.LayoutRowPush(50); GUI.LayoutRowEnd() *)
+PROCEDURE LayoutRowBegin*(height: INTEGER);
+BEGIN SYSTEM.CALLC(pRowBegin, 1, height, 0, 0, 0, 0, 0, 0, 0) END LayoutRowBegin;
+
+PROCEDURE LayoutRowPush*(width: INTEGER);
+BEGIN SYSTEM.CALLC(pRowPush, 1, width, 0, 0, 0, 0, 0, 0, 0) END LayoutRowPush;
+
+PROCEDURE LayoutRowEnd*;
+BEGIN SYSTEM.CALLC(pRowEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0) END LayoutRowEnd;
 
 (* ---- widgets -------------------------------------------------------------- *)
 
@@ -338,6 +351,9 @@ BEGIN
   pWindowEnd   := SYSTEM.SYMBOL(lib, "OG_WindowEnd");
   pLayoutRow   := SYSTEM.SYMBOL(lib, "OG_LayoutRowStatic");
   pSpacing     := SYSTEM.SYMBOL(lib, "OG_Spacing");
+  pRowBegin    := SYSTEM.SYMBOL(lib, "OG_LayoutRowBegin");
+  pRowPush     := SYSTEM.SYMBOL(lib, "OG_LayoutRowPush");
+  pRowEnd      := SYSTEM.SYMBOL(lib, "OG_LayoutRowEnd");
   pButton      := SYSTEM.SYMBOL(lib, "OG_Button");
   pLabel       := SYSTEM.SYMBOL(lib, "OG_Label");
   pLabelColored:= SYSTEM.SYMBOL(lib, "OG_LabelColored");

@@ -1,17 +1,21 @@
 MODULE OberonIDE;
-(* Mini IDE Oberon : editeur de code + Compiler + Lancer + console.
- * La compilation/execution passe par SYSTEM.CAPTURE (sous-processus obc/obvm),
- * les erreurs et la sortie sont affiches dans la fenetre console. *)
+(* Mini IDE Oberon : editeur + Compiler + Lancer + console + APERCU COLORE.
+ * L'editeur (GUI.TextEdit) n'est pas colore par Nuklear : le panneau de droite
+ * montre le code tokenize et colore par Syntax.Mod, ligne par ligne. *)
 
-IMPORT GUI, SYSTEM, Files, Strings, Out;
+IMPORT GUI, SYSTEM, Files, Strings, Syntax, Out;
 
 CONST MaxCode = 8192;
      MaxLog  = 4096;
+     MaxSeg  = 64;
 
-VAR code: ARRAY MaxCode OF CHAR;   (* source en cours d'edition *)
-    log: ARRAY MaxLog OF CHAR;     (* console : erreurs + sortie *)
+VAR code: ARRAY MaxCode OF CHAR;
+    log: ARRAY MaxLog OF CHAR;
     out, err: ARRAY 512 OF CHAR;
     rc: LONGINT;
+
+(* couleurs de la coloration *)
+VAR colNormal, colKeyword, colString, colComment, colNumber: LONGINT;
 
 PROCEDURE AppendStr(VAR dst: ARRAY OF CHAR; s: ARRAY OF CHAR);
 BEGIN Strings.Append(dst, s) END AppendStr;
@@ -32,12 +36,17 @@ BEGIN
   AppendStr(code, "MODULE Test;"); AppendNL(code);
   AppendStr(code, "IMPORT Out;"); AppendNL(code);
   AppendNL(code);
+  AppendStr(code, "(* demo coloration *)"); AppendNL(code);
+  AppendStr(code, "VAR n: INTEGER;"); AppendNL(code);
+  AppendNL(code);
   AppendStr(code, "BEGIN"); AppendNL(code);
-  AppendStr(code, "  Out.String(""hello from IDE""); Out.Ln"); AppendNL(code);
+  AppendStr(code, "  n := 42;"); AppendNL(code);
+  AppendStr(code, "  IF n > 0 THEN"); AppendNL(code);
+  AppendStr(code, "    Out.String(""positif""); Out.Ln"); AppendNL(code);
+  AppendStr(code, "  END"); AppendNL(code);
   AppendStr(code, "END Test."); AppendNL(code)
 END InitCode;
 
-(* Ecrit code dans le fichier name. Retourne TRUE si OK. *)
 PROCEDURE SaveCode(name: ARRAY OF CHAR): BOOLEAN;
 VAR f: Files.File; i: INTEGER;
 BEGIN
@@ -66,35 +75,99 @@ BEGIN
   IF ~Files.Exists("Test.obc") THEN Log("pas de Test.obc : compile d'abord"); RETURN END;
   rc := SYSTEM.CAPTURE("obvm Test.obc", out, err);
   IF out[0] # 0X THEN Log(out) END;
-  IF err[0] # 0X THEN Log(err) END;
-  Log("exit code = ")
+  IF err[0] # 0X THEN Log(err) END
 END Run;
+
+(* ---- apercu colore -------------------------------------------------------- *)
+
+PROCEDURE CopyRange(src: ARRAY OF CHAR; start, len: INTEGER; VAR dst: ARRAY OF CHAR);
+VAR i, j: INTEGER;
+BEGIN
+  j := 0;
+  i := start;
+  WHILE (i < start + len) & (src[i] # 0X) & (j < LEN(dst) - 1) DO
+    dst[j] := src[i]; INC(i); INC(j)
+  END;
+  dst[j] := 0X
+END CopyRange;
+
+PROCEDURE ColOf(kind: INTEGER): LONGINT;
+BEGIN
+  CASE kind OF
+    Syntax.KEYWORD: RETURN colKeyword
+  | Syntax.STRING:  RETURN colString
+  | Syntax.COMMENT: RETURN colComment
+  | Syntax.NUMBER:  RETURN colNumber
+  ELSE RETURN colNormal
+  END
+END ColOf;
+
+PROCEDURE Preview;
+VAR seg: ARRAY MaxSeg OF Syntax.Seg;
+    n, i, ls, ll: INTEGER;
+    inComment: BOOLEAN;
+    line, tmp: ARRAY 256 OF CHAR;
+BEGIN
+  inComment := FALSE;
+  i := 0;
+  WHILE code[i] # 0X DO
+    (* extrait la ligne i *)
+    ls := i; ll := 0;
+    WHILE (code[i] # 0X) & (code[i] # CHR(10)) DO INC(i); INC(ll) END;
+    CopyRange(code, ls, ll, line);
+    IF code[i] = CHR(10) THEN INC(i) END;
+    (* tokenize et affiche la ligne coloree *)
+    Syntax.Tokenize(line, inComment, seg, n);
+    GUI.LayoutRowBegin(16);
+    IF n = 0 THEN GUI.LayoutRowPush(8); GUI.LabelColored(" ", colNormal); GUI.LayoutRowPush(8)
+    ELSE
+      FOR i := 0 TO n - 1 DO
+        CopyRange(line, seg[i].start, seg[i].len, tmp);
+        GUI.LayoutRowPush(seg[i].len * 7 + 2);
+        GUI.LabelColored(tmp, ColOf(seg[i].kind))
+      END
+    END;
+    GUI.LayoutRowEnd()
+  END
+END Preview;
 
 BEGIN
   InitCode;
   ResetLog;
-  Log("OberonIDE pret. Edite le code, puis Compiler / Lancer.");
+  Log("OberonIDE pret.");
+  colNormal  := GUI.RGB(210, 210, 210);
+  colKeyword := GUI.RGB(130, 170, 255);
+  colString  := GUI.RGB(130, 220, 130);
+  colComment := GUI.RGB(140, 140, 140);
+  colNumber  := GUI.RGB(235, 170, 90);
 
-  IF GUI.Init(900, 600, "OberonIDE") # 0 THEN HALT(1) END;
+  IF GUI.Init(1000, 600, "OberonIDE") # 0 THEN HALT(1) END;
   GUI.SetBgColor(GUI.RGB(24, 26, 32));
 
   WHILE ~GUI.ShouldClose() DO
     GUI.BeginFrame();
 
-    (* --- fenetre editeur --- *)
-    IF GUI.WindowBegin("Editeur", 20, 20, 560, 400,
+    (* --- editeur (gauche) --- *)
+    IF GUI.WindowBegin("Editeur", 10, 20, 480, 420,
                        GUI.WINDOW_BORDER + GUI.WINDOW_MOVABLE + GUI.WINDOW_TITLE) THEN
       GUI.LayoutRowStatic(24, 120, 3);
       IF GUI.Button("Compiler") THEN Compile END;
       IF GUI.Button("Lancer") THEN Run END;
       IF GUI.Button("Effacer log") THEN ResetLog END;
-      GUI.LayoutRowStatic(300, 520, 1);
+      GUI.LayoutRowStatic(330, 440, 1);
       GUI.TextEdit(code)
     END;
     GUI.WindowEnd();
 
-    (* --- fenetre console --- *)
-    IF GUI.WindowBegin("Console", 20, 440, 560, 140,
+    (* --- apercu colore (droite) --- *)
+    IF GUI.WindowBegin("Apercu colore", 500, 20, 490, 420,
+                       GUI.WINDOW_BORDER + GUI.WINDOW_MOVABLE + GUI.WINDOW_TITLE) THEN
+      Preview()
+    END;
+    GUI.WindowEnd();
+
+    (* --- console (bas) --- *)
+    IF GUI.WindowBegin("Console", 10, 450, 980, 140,
                        GUI.WINDOW_BORDER + GUI.WINDOW_MOVABLE + GUI.WINDOW_TITLE) THEN
       GUI.LabelWrap(log)
     END;
