@@ -51,7 +51,7 @@ VAR
   lib: LONGINT;
   pInit, pShutdown, pShouldClose, pBeginFrame, pEndFrame, pSetBgColor: LONGINT;
   pWindowBegin, pWindowEnd, pLayoutRow, pSpacing: LONGINT;
-  pRowBegin, pRowPush, pRowEnd: LONGINT;
+  pRowBegin, pRowPush, pRowEnd, pTextWidth: LONGINT;
   pButton, pLabel, pLabelColored, pCheckbox, pSliderInt, pProgress: LONGINT;
   pEditString, pTextEdit, pLabelWrap: LONGINT;
   pComboBegin, pComboItem, pComboEnd: LONGINT;
@@ -166,6 +166,15 @@ BEGIN SYSTEM.CALLC(pRowPush, 1, width, 0, 0, 0, 0, 0, 0, 0) END LayoutRowPush;
 
 PROCEDURE LayoutRowEnd*;
 BEGIN SYSTEM.CALLC(pRowEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0) END LayoutRowEnd;
+
+(* Largeur en pixels du texte avec la font courante.
+ * A utiliser pour LayoutRowPush : GUI.LayoutRowPush(GUI.TextWidth(s)) *)
+PROCEDURE TextWidth*(text: ARRAY OF CHAR): INTEGER;
+VAR cp: LONGINT;
+BEGIN
+  cp := SYSTEM.CSTR(text);
+  RETURN SYSTEM.L2I(SYSTEM.CALLC(pTextWidth, 1, cp, 0, 0, 0, 0, 0, 0, 0))
+END TextWidth;
 
 (* ---- widgets -------------------------------------------------------------- *)
 
@@ -354,6 +363,7 @@ BEGIN
   pRowBegin    := SYSTEM.SYMBOL(lib, "OG_LayoutRowBegin");
   pRowPush     := SYSTEM.SYMBOL(lib, "OG_LayoutRowPush");
   pRowEnd      := SYSTEM.SYMBOL(lib, "OG_LayoutRowEnd");
+  pTextWidth   := SYSTEM.SYMBOL(lib, "OG_TextWidth");
   pButton      := SYSTEM.SYMBOL(lib, "OG_Button");
   pLabel       := SYSTEM.SYMBOL(lib, "OG_Label");
   pLabelColored:= SYSTEM.SYMBOL(lib, "OG_LabelColored");
@@ -372,7 +382,7 @@ BEGIN
   IF (pInit = 0) OR (pShutdown = 0) OR (pShouldClose = 0) OR (pBeginFrame = 0) OR
      (pEndFrame = 0) OR (pSetBgColor = 0) OR (pWindowBegin = 0) OR (pWindowEnd = 0) OR
      (pLayoutRow = 0) OR (pSpacing = 0) OR (pRowBegin = 0) OR (pRowPush = 0) OR
-     (pRowEnd = 0) OR (pButton = 0) OR (pLabel = 0) OR (pLabelColored = 0) OR
+     (pRowEnd = 0) OR (pTextWidth = 0) OR (pButton = 0) OR (pLabel = 0) OR (pLabelColored = 0) OR
      (pCheckbox = 0) OR (pSliderInt = 0) OR (pProgress = 0) OR (pEditString = 0) OR
      (pTextEdit = 0) OR (pLabelWrap = 0) OR (pComboBegin = 0) OR (pComboItem = 0) OR
      (pComboEnd = 0) THEN

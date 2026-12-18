@@ -299,6 +299,14 @@ OG_EXPORT int OG_TextEdit(char* bufPtr, int bufSize)
     return changed;
 }
 
+/* Largeur en pixels d'un texte avec la font courante (pour LayoutRowPush). */
+OG_EXPORT int OG_TextWidth(const char* text)
+{
+    if (!g_ctx || !g_ctx->style.font || !text) return 0;
+    return (int)g_ctx->style.font->width(g_ctx->style.font->userdata,
+                                         g_ctx->style.font->height, text, (int)strlen(text));
+}
+
 /* Label multiligne (retours a la ligne affiches, texte wrappe). */
 OG_EXPORT void OG_LabelWrap(const char* text)
 {

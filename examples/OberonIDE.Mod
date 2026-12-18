@@ -123,7 +123,7 @@ BEGIN
     ELSE
       FOR k := 0 TO n - 1 DO
         CopyRange(line, seg[k].start, seg[k].len, tmp);
-        GUI.LayoutRowPush(seg[k].len * 7 + 2);
+        GUI.LayoutRowPush(GUI.TextWidth(tmp) + 2);
         GUI.LabelColored(tmp, ColOf(seg[k].kind))
       END
     END;
