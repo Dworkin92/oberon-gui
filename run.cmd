@@ -13,6 +13,10 @@ cd /d %ROOT%
 
 if "%~1"=="" (set PROG=HelloGUI) else (set PROG=%~1)
 
+rem Toujours recompiler la DLL glue (rapide, evite une DLL obsolete qui segfault)
+set GCC=C:\Local\Tools\mingw64-16.2.0\bin\gcc.exe
+%GCC% -shared -O2 -o build\bin\oberon_gui.dll src\oberon_gui.c -IC:\Local\Tools\SDL2\include\SDL2 -IC:\Local\Tools\Nuklear -IC:\Local\Tools\Nuklear\demo\sdl_renderer -LC:\Local\Tools\SDL2\lib -lSDL2 -mwindows -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lversion -luuid -lshell32 -lsetupapi
+if not exist build\bin\SDL2.dll copy C:\Local\Tools\SDL2\bin\SDL2.dll build\bin\
 if not exist build\bin\%PROG%.obc obc examples\%PROG%.Mod -o build\bin\%PROG%.obc
 if not exist build\lib\GUI.obc obc src\GUI.Mod -o build\lib\GUI.obc
 if not exist build\lib\Syntax.obc obc src\Syntax.Mod -o build\lib\Syntax.obc
