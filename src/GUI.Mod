@@ -10,8 +10,8 @@ MODULE GUI;
  *
  * Conventions :
  *   - chaines  -> SYSTEM.CSTR (copie C, a liberer avec FREE apres l'appel) ;
- *   - VAR scalaire -> SYSTEM.ADR(v) passe directement l'adresse de la variable
- *     Oberon a la DLL (les cellules Oberon font 8 octets, comme un long long C) ;
+ *   - VAR scalaire -> cellule C MALLOC(8) + POKE/PEEK (PAS SYSTEM.ADR : ADR
+ *     retourne une adresse taguee interne de la VM, non dereferenceable par C) ;
  *   - champ de texte -> PAS d'ADR possible : un CHAR Oberon fait 32 bits en
  *     memoire, un char C en fait 8. On passe donc par un buffer C temporaire
  *     et un transfert octet par octet (WriteByte/ReadByte) ;
@@ -181,15 +181,23 @@ BEGIN
   SYSTEM.FREE(cp)
 END LabelColored;
 
+(* NOTE : on n'utilise PAS SYSTEM.ADR ici. ADR retourne une adresse TAGUEE
+ * interne de la VM (bit de poids fort) : PUT/GET la gerent, mais un pointeur C
+ * brut la dereferencerait -> segfault. On passe donc par une cellule C
+ * MALLOC(8) + POKE/PEEK, comme Sqlite.Mod pour ses out-params. *)
+
 (* Case a cocher. checked est mise a jour in-place.
  * Retourne TRUE uniquement si la valeur a change cette frame (clic).
  * Ex : IF GUI.Checkbox("son actif", checked) THEN ... END *)
 PROCEDURE Checkbox*(label: ARRAY OF CHAR; VAR checked: BOOLEAN): BOOLEAN;
-VAR cp, rc: LONGINT;
+VAR cp, p, rc: LONGINT;
 BEGIN
   cp := SYSTEM.CSTR(label);
-  rc := SYSTEM.CALLC(pCheckbox, 2, cp, SYSTEM.ADR(checked), 0, 0, 0, 0, 0, 0);
-  SYSTEM.FREE(cp);
+  p := SYSTEM.MALLOC(8);
+  IF checked THEN SYSTEM.POKE(p, 1) ELSE SYSTEM.POKE(p, 0) END;
+  rc := SYSTEM.CALLC(pCheckbox, 2, cp, p, 0, 0, 0, 0, 0, 0);
+  checked := SYSTEM.PEEK(p) # 0;
+  SYSTEM.FREE(p); SYSTEM.FREE(cp);
   RETURN rc # 0
 END Checkbox;
 
@@ -197,11 +205,14 @@ END Checkbox;
  * Retourne TRUE si deplace cette frame.
  * Ex : IF GUI.SliderInt("volume", 0, 100, 5, volume) THEN ... END *)
 PROCEDURE SliderInt*(label: ARRAY OF CHAR; min, max, step: INTEGER; VAR val: INTEGER): BOOLEAN;
-VAR cp, rc: LONGINT;
+VAR cp, p, rc: LONGINT;
 BEGIN
   cp := SYSTEM.CSTR(label);
-  rc := SYSTEM.CALLC(pSliderInt, 5, cp, min, max, SYSTEM.ADR(val), step, 0, 0, 0);
-  SYSTEM.FREE(cp);
+  p := SYSTEM.MALLOC(8);
+  SYSTEM.POKE(p, val);
+  rc := SYSTEM.CALLC(pSliderInt, 5, cp, min, max, p, step, 0, 0, 0);
+  val := SYSTEM.L2I(SYSTEM.PEEK(p));
+  SYSTEM.FREE(p); SYSTEM.FREE(cp);
   RETURN rc # 0
 END SliderInt;
 
@@ -209,10 +220,14 @@ END SliderInt;
  * deplacer a la souris et value est mise a jour.
  * Ex : GUI.Progress(vol, 100, TRUE) *)
 PROCEDURE Progress*(VAR value: LONGINT; max: LONGINT; modifiable: BOOLEAN);
-VAR m: LONGINT;
+VAR p, m: LONGINT;
 BEGIN
+  p := SYSTEM.MALLOC(8);
+  SYSTEM.POKE(p, value);
   IF modifiable THEN m := 1 ELSE m := 0 END;
-  SYSTEM.CALLC(pProgress, 3, SYSTEM.ADR(value), max, m, 0, 0, 0, 0, 0)
+  SYSTEM.CALLC(pProgress, 3, p, max, m, 0, 0, 0, 0, 0);
+  value := SYSTEM.PEEK(p);
+  SYSTEM.FREE(p)
 END Progress;
 
 (* Transfert buf (ARRAY OF CHAR Oberon, CHAR=32 bits) <-> buffer C (char 8 bits),
@@ -278,18 +293,26 @@ END LabelWrap;
  *     GUI.ComboEnd()
  *   END *)
 PROCEDURE ComboBegin*(itemsCsv: ARRAY OF CHAR; VAR selected: INTEGER; w, h: INTEGER): BOOLEAN;
-VAR cp: LONGINT;
+VAR cp, p, rc: LONGINT;
 BEGIN
   cp := SYSTEM.CSTR(itemsCsv);
-  RETURN SYSTEM.CALLC(pComboBegin, 4, cp, SYSTEM.ADR(selected), w, h, 0, 0, 0, 0) # 0
+  p := SYSTEM.MALLOC(8);
+  SYSTEM.POKE(p, selected);
+  rc := SYSTEM.CALLC(pComboBegin, 4, cp, p, w, h, 0, 0, 0, 0);
+  selected := SYSTEM.L2I(SYSTEM.PEEK(p));
+  SYSTEM.FREE(p); SYSTEM.FREE(cp);
+  RETURN rc # 0
 END ComboBegin;
 
 PROCEDURE ComboItem*(label: ARRAY OF CHAR; index: INTEGER; VAR selected: INTEGER): BOOLEAN;
-VAR cp, rc: LONGINT;
+VAR cp, p, rc: LONGINT;
 BEGIN
   cp := SYSTEM.CSTR(label);
-  rc := SYSTEM.CALLC(pComboItem, 3, cp, index, SYSTEM.ADR(selected), 0, 0, 0, 0, 0);
-  SYSTEM.FREE(cp);
+  p := SYSTEM.MALLOC(8);
+  SYSTEM.POKE(p, selected);
+  rc := SYSTEM.CALLC(pComboItem, 3, cp, index, p, 0, 0, 0, 0, 0);
+  selected := SYSTEM.L2I(SYSTEM.PEEK(p));
+  SYSTEM.FREE(p); SYSTEM.FREE(cp);
   RETURN rc # 0
 END ComboItem;
 
