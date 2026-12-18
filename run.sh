@@ -23,7 +23,10 @@ cd "$ROOT"
     -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lversion -luuid -lshell32 -lsetupapi
   cp /c/Local/Tools/SDL2/bin/SDL2.dll build/bin/
 }
-[ -f build/lib/GUI.obc ] || obc src/GUI.Mod -o build/lib/GUI.obc
-[ -f build/bin/HelloGUI.obc ] || obc examples/HelloGUI.Mod -o build/bin/HelloGUI.obc
+# toujours recompiler les .Mod (evite les .obc perimes)
+obc src/GUI.Mod -o build/lib/GUI.obc
+obc src/Syntax.Mod -o build/lib/Syntax.obc 2>/dev/null
+PROG="${1:-HelloGUI}"
+obc "examples/$PROG.Mod" -o "build/bin/$PROG.obc"
 
-obvm build/bin/HelloGUI.obc "$@"
+obvm "build/bin/$PROG.obc"
