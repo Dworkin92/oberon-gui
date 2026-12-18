@@ -1,6 +1,6 @@
 MODULE PreviewTest;
 (* Test isole : le panneau apercu colore seul (Syntax + LabelColored + RowDynamic). *)
-IMPORT GUI, Syntax;
+IMPORT GUI, Syntax, Out;
 VAR code: ARRAY 2048 OF CHAR;
     colKw, colStr, colCmt, colNum, colNorm: LONGINT;
 PROCEDURE CopyRange(src: ARRAY OF CHAR; start, len: INTEGER; VAR dst: ARRAY OF CHAR);
@@ -47,13 +47,18 @@ BEGIN
   colNorm := GUI.RGB(210,210,210); colKw := GUI.RGB(130,170,255);
   colStr := GUI.RGB(130,220,130); colCmt := GUI.RGB(140,140,140); colNum := GUI.RGB(235,170,90);
   IF GUI.Init(600, 400, "PreviewTest") # 0 THEN HALT(1) END;
+  Out.String("init ok, boucle..."); Out.Ln;
   WHILE ~GUI.ShouldClose() DO
     GUI.BeginFrame();
+    Out.String("frame begin"); Out.Ln;
     IF GUI.WindowBegin("Apercu", 20, 20, 560, 360, GUI.WINDOW_BORDER + GUI.WINDOW_TITLE) THEN
-      Preview()
+      Out.String("window ok, preview..."); Out.Ln;
+      Preview();
+      Out.String("preview ok"); Out.Ln
     END;
     GUI.WindowEnd();
-    GUI.EndFrame()
+    GUI.EndFrame();
+    Out.String("frame end"); Out.Ln
   END;
   GUI.Shutdown()
 END PreviewTest.
