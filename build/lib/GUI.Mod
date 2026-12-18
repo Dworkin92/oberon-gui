@@ -326,5 +326,17 @@ BEGIN
   pLabelWrap   := SYSTEM.SYMBOL(lib, "OG_LabelWrap");
   pComboBegin  := SYSTEM.SYMBOL(lib, "OG_ComboBegin");
   pComboItem   := SYSTEM.SYMBOL(lib, "OG_ComboItem");
-  pComboEnd    := SYSTEM.SYMBOL(lib, "OG_ComboEnd")
+  pComboEnd    := SYSTEM.SYMBOL(lib, "OG_ComboEnd");
+
+  (* verification : une DLL trop ancienne rendrait SYMBOL = 0 et CALLC(0,...) segfault.
+   * On avise proprement a la place. *)
+  IF (pInit = 0) OR (pButton = 0) OR (pTextEdit = 0) OR (pLabelWrap = 0) THEN
+    Out.String("GUI: oberon_gui.dll trop ancienne (OG_TextEdit/OG_LabelWrap manquants ?)");
+    Out.Ln;
+    Out.String("      recompiler la DLL : voir docs/BUILD.md, et verifier que build/bin");
+    Out.Ln;
+    Out.String("      est AVANT %OBERON_HOME%\\lib dans le PATH.");
+    Out.Ln;
+    HALT(3)
+  END
 END GUI.

@@ -7,7 +7,8 @@
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 export OBERON_HOME="/c/Local/Tools/oberon"
-export PATH="$OBERON_HOME/bin:$OBERON_HOME/lib:$ROOT/build/bin:$PATH"
+# build/bin AVANT OBERON_HOME/lib : la DLL du projet prioritaire sur une vieille copie
+export PATH="$ROOT/build/bin:$OBERON_HOME/bin:$OBERON_HOME/lib:$PATH"
 export OBERON_PATH="$ROOT/build/lib"
 
 cd "$ROOT"
