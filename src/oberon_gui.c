@@ -314,6 +314,43 @@ OG_EXPORT void OG_LabelWrap(const char* text)
     if (g_ctx) nk_label_wrap(g_ctx, text ? text : "");
 }
 
+/* ---- barre de menus -------------------------------------------------------
+ * A appeler juste apres OG_BeginFrame, AVANT les fenetres :
+ *   OG_MenuBarBegin();
+ *   if (OG_MenuBegin("Fichier", 120, 100)) {
+ *       if (OG_MenuItem("Nouveau")) ...
+ *       OG_MenuEnd();
+ *   }
+ *   OG_MenuBarEnd();
+ * OG_MenuBegin retourne 1 si le menu est ouvert cette frame.
+ * OG_MenuItem retourne 1 uniquement dans la frame du clic. */
+OG_EXPORT void OG_MenuBarBegin(void)
+{
+    if (g_ctx) nk_menubar_begin(g_ctx);
+}
+
+OG_EXPORT void OG_MenuBarEnd(void)
+{
+    if (g_ctx) nk_menubar_end(g_ctx);
+}
+
+OG_EXPORT int OG_MenuBegin(const char* label, int w, int h)
+{
+    if (!g_ctx) return 0;
+    return nk_menu_begin_label(g_ctx, label ? label : "", NK_TEXT_LEFT, nk_vec2((float)w, (float)h)) ? 1 : 0;
+}
+
+OG_EXPORT int OG_MenuItem(const char* label)
+{
+    if (!g_ctx) return 0;
+    return nk_menu_item_label(g_ctx, label ? label : "", NK_TEXT_LEFT) ? 1 : 0;
+}
+
+OG_EXPORT void OG_MenuEnd(void)
+{
+    if (g_ctx) nk_menu_end(g_ctx);
+}
+
 /* Combo box. itemsCsv = "item1\nitem2\nitem3" (separateur \n).
  * selectedPtr = adresse d'un LONGINT contenant l'index courant.
  * w, h = taille du popup. Retourne 1 si le popup est ouvert. */

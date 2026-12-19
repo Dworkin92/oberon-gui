@@ -55,6 +55,7 @@ VAR
   pButton, pLabel, pLabelColored, pCheckbox, pSliderInt, pProgress: LONGINT;
   pEditString, pTextEdit, pLabelWrap: LONGINT;
   pComboBegin, pComboItem, pComboEnd: LONGINT;
+  pMenuBarBegin, pMenuBarEnd, pMenuBegin, pMenuItem, pMenuEnd: LONGINT;
 
 (* ---- helpers memoire C : acces octet par octet (PEEK/POKE = 8 octets) -------
  * Utilises uniquement pour le transfert texte Oberon (CHAR 32 bits) <-> C. *)
@@ -347,6 +348,43 @@ BEGIN
   SYSTEM.CALLC(pComboEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 END ComboEnd;
 
+(* ---- barre de menus -------------------------------------------------------
+ * A appeler juste apres BeginFrame, AVANT les fenetres.
+ * Ex :
+ *   GUI.BeginFrame();
+ *   GUI.MenuBarBegin();
+ *   IF GUI.MenuBegin("Fichier", 120, 100) THEN
+ *     IF GUI.MenuItem("Compiler") THEN Compile END;
+ *     GUI.MenuEnd()
+ *   END;
+ *   GUI.MenuBarEnd();
+ *   ... fenetres ...
+ *   GUI.EndFrame() *)
+PROCEDURE MenuBarBegin*;
+BEGIN SYSTEM.CALLC(pMenuBarBegin, 0, 0, 0, 0, 0, 0, 0, 0, 0) END MenuBarBegin;
+
+PROCEDURE MenuBarEnd*;
+BEGIN SYSTEM.CALLC(pMenuBarEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0) END MenuBarEnd;
+
+(* Ouvre le menu "label" (popup de w x h). Retourne TRUE si ouvert cette frame. *)
+PROCEDURE MenuBegin*(label: ARRAY OF CHAR; w, h: INTEGER): BOOLEAN;
+VAR cp: LONGINT;
+BEGIN
+  cp := SYSTEM.CSTR(label);
+  RETURN SYSTEM.CALLC(pMenuBegin, 3, cp, w, h, 0, 0, 0, 0, 0) # 0
+END MenuBegin;
+
+(* Item de menu. Retourne TRUE uniquement dans la frame du clic. *)
+PROCEDURE MenuItem*(label: ARRAY OF CHAR): BOOLEAN;
+VAR cp: LONGINT;
+BEGIN
+  cp := SYSTEM.CSTR(label);
+  RETURN SYSTEM.CALLC(pMenuItem, 1, cp, 0, 0, 0, 0, 0, 0, 0) # 0
+END MenuItem;
+
+PROCEDURE MenuEnd*;
+BEGIN SYSTEM.CALLC(pMenuEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0) END MenuEnd;
+
 BEGIN
   lib := SYSTEM.LOADLIB("oberon_gui.dll");
   IF lib = 0 THEN
@@ -380,6 +418,11 @@ BEGIN
   pComboBegin  := SYSTEM.SYMBOL(lib, "OG_ComboBegin");
   pComboItem   := SYSTEM.SYMBOL(lib, "OG_ComboItem");
   pComboEnd    := SYSTEM.SYMBOL(lib, "OG_ComboEnd");
+  pMenuBarBegin:= SYSTEM.SYMBOL(lib, "OG_MenuBarBegin");
+  pMenuBarEnd  := SYSTEM.SYMBOL(lib, "OG_MenuBarEnd");
+  pMenuBegin   := SYSTEM.SYMBOL(lib, "OG_MenuBegin");
+  pMenuItem    := SYSTEM.SYMBOL(lib, "OG_MenuItem");
+  pMenuEnd     := SYSTEM.SYMBOL(lib, "OG_MenuEnd");
 
   (* verification : une DLL trop ancienne rendrait SYMBOL = 0 et CALLC(0,...) segfault.
    * On avise proprement a la place. Tous les symboles sont verifies. *)
@@ -389,7 +432,7 @@ BEGIN
      (pRowEnd = 0) OR (pTextWidth = 0) OR (pButton = 0) OR (pLabel = 0) OR (pLabelColored = 0) OR
      (pCheckbox = 0) OR (pSliderInt = 0) OR (pProgress = 0) OR (pEditString = 0) OR
      (pTextEdit = 0) OR (pLabelWrap = 0) OR (pComboBegin = 0) OR (pComboItem = 0) OR
-     (pComboEnd = 0) THEN
+     (pComboEnd = 0) OR (pMenuBarBegin = 0) OR (pMenuItem = 0) OR (pMenuEnd = 0) THEN
     Out.String("GUI: oberon_gui.dll trop ancienne (OG_TextEdit/OG_LabelWrap manquants ?)");
     Out.Ln;
     Out.String("      recompiler la DLL : voir docs/BUILD.md, et verifier que build/bin");

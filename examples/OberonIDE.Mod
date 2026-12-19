@@ -13,6 +13,7 @@ VAR code: ARRAY MaxCode OF CHAR;
     log: ARRAY MaxLog OF CHAR;
     out, err: ARRAY 512 OF CHAR;
     rc: LONGINT;
+    quit: BOOLEAN;
 
 (* couleurs de la coloration *)
 VAR colNormal, colKeyword, colString, colComment, colNumber: LONGINT;
@@ -146,8 +147,24 @@ BEGIN
   IF GUI.Init(1000, 600, "OberonIDE") # 0 THEN HALT(1) END;
   GUI.SetBgColor(GUI.RGB(24, 26, 32));
 
-  WHILE ~GUI.ShouldClose() DO
+  WHILE ~GUI.ShouldClose() & ~quit DO
     GUI.BeginFrame();
+
+    (* --- barre de menus (avant les fenetres) --- *)
+    GUI.MenuBarBegin();
+    IF GUI.MenuBegin("Fichier", 140, 120) THEN
+      IF GUI.MenuItem("Nouveau") THEN InitCode END;
+      IF GUI.MenuItem("Compiler") THEN Compile END;
+      IF GUI.MenuItem("Lancer") THEN Run END;
+      IF GUI.MenuItem("Effacer log") THEN ResetLog END;
+      IF GUI.MenuItem("Quitter") THEN quit := TRUE END;
+      GUI.MenuEnd()
+    END;
+    IF GUI.MenuBegin("Aide", 140, 80) THEN
+      IF GUI.MenuItem("A propos") THEN Log("OberonIDE - GUI 100% Oberon (SDL2+Nuklear via FFI)") END;
+      GUI.MenuEnd()
+    END;
+    GUI.MenuBarEnd();
 
     (* --- editeur (gauche) --- *)
     IF GUI.WindowBegin("Editeur", 10, 20, 480, 420,
