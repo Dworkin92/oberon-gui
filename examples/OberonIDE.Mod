@@ -150,21 +150,24 @@ BEGIN
   WHILE ~GUI.ShouldClose() & ~quit DO
     GUI.BeginFrame();
 
-    (* --- barre de menus (avant les fenetres) --- *)
-    GUI.MenuBarBegin();
-    IF GUI.MenuBegin("Fichier", 140, 120) THEN
-      IF GUI.MenuItem("Nouveau") THEN InitCode END;
-      IF GUI.MenuItem("Compiler") THEN Compile END;
-      IF GUI.MenuItem("Lancer") THEN Run END;
-      IF GUI.MenuItem("Effacer log") THEN ResetLog END;
-      IF GUI.MenuItem("Quitter") THEN quit := TRUE END;
-      GUI.MenuEnd()
+    (* fenetre racine plein ecran (requis par la menubar), puis menus *)
+    IF GUI.RootBegin(1000, 600) THEN
+      GUI.MenuBarBegin();
+      IF GUI.MenuBegin("Fichier", 140, 120) THEN
+        IF GUI.MenuItem("Nouveau") THEN InitCode END;
+        IF GUI.MenuItem("Compiler") THEN Compile END;
+        IF GUI.MenuItem("Lancer") THEN Run END;
+        IF GUI.MenuItem("Effacer log") THEN ResetLog END;
+        IF GUI.MenuItem("Quitter") THEN quit := TRUE END;
+        GUI.MenuEnd()
+      END;
+      IF GUI.MenuBegin("Aide", 140, 80) THEN
+        IF GUI.MenuItem("A propos") THEN Log("OberonIDE - GUI 100% Oberon (SDL2+Nuklear via FFI)") END;
+        GUI.MenuEnd()
+      END;
+      GUI.MenuBarEnd();
+      GUI.RootEnd()
     END;
-    IF GUI.MenuBegin("Aide", 140, 80) THEN
-      IF GUI.MenuItem("A propos") THEN Log("OberonIDE - GUI 100% Oberon (SDL2+Nuklear via FFI)") END;
-      GUI.MenuEnd()
-    END;
-    GUI.MenuBarEnd();
 
     (* --- editeur (gauche) --- *)
     IF GUI.WindowBegin("Editeur", 10, 20, 480, 420,

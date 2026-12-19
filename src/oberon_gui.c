@@ -314,6 +314,23 @@ OG_EXPORT void OG_LabelWrap(const char* text)
     if (g_ctx) nk_label_wrap(g_ctx, text ? text : "");
 }
 
+/* Fenetre racine plein ecran : la menubar Nuklear exige d'etre appelee
+ * a l'interieur d'une fenetre (ctx->current). A appeler en premier dans la
+ * frame, avant OG_MenuBarBegin. */
+static int g_rootW = 0, g_rootH = 0;
+OG_EXPORT int OG_RootBegin(int w, int h)
+{
+    if (!g_ctx) return 0;
+    g_rootW = w; g_rootH = h;
+    return nk_begin(g_ctx, "##root", nk_rect(0, 0, (float)w, (float)h),
+                    NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_BACKGROUND) ? 1 : 0;
+}
+
+OG_EXPORT void OG_RootEnd(void)
+{
+    if (g_ctx) nk_end(g_ctx);
+}
+
 /* ---- barre de menus -------------------------------------------------------
  * A appeler juste apres OG_BeginFrame, AVANT les fenetres :
  *   OG_MenuBarBegin();

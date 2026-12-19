@@ -56,6 +56,7 @@ VAR
   pEditString, pTextEdit, pLabelWrap: LONGINT;
   pComboBegin, pComboItem, pComboEnd: LONGINT;
   pMenuBarBegin, pMenuBarEnd, pMenuBegin, pMenuItem, pMenuEnd: LONGINT;
+  pRootBegin, pRootEnd: LONGINT;
 
 (* ---- helpers memoire C : acces octet par octet (PEEK/POKE = 8 octets) -------
  * Utilises uniquement pour le transfert texte Oberon (CHAR 32 bits) <-> C. *)
@@ -348,16 +349,29 @@ BEGIN
   SYSTEM.CALLC(pComboEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 END ComboEnd;
 
+(* Fenetre racine plein ecran, REQUIS avant MenuBarBegin (la menubar Nuklear
+ * doit etre a l'interieur d'une fenetre). A appeler en premier dans la frame. *)
+PROCEDURE RootBegin*(w, h: INTEGER): BOOLEAN;
+BEGIN
+  RETURN SYSTEM.CALLC(pRootBegin, 2, w, h, 0, 0, 0, 0, 0, 0) # 0
+END RootBegin;
+
+PROCEDURE RootEnd*;
+BEGIN SYSTEM.CALLC(pRootEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0) END RootEnd;
+
 (* ---- barre de menus -------------------------------------------------------
- * A appeler juste apres BeginFrame, AVANT les fenetres.
+ * A appeler juste apres BeginFrame + RootBegin, AVANT les fenetres.
  * Ex :
  *   GUI.BeginFrame();
- *   GUI.MenuBarBegin();
- *   IF GUI.MenuBegin("Fichier", 120, 100) THEN
- *     IF GUI.MenuItem("Compiler") THEN Compile END;
- *     GUI.MenuEnd()
+ *   IF GUI.RootBegin(1000, 600) THEN
+ *     GUI.MenuBarBegin();
+ *     IF GUI.MenuBegin("Fichier", 120, 100) THEN
+ *       IF GUI.MenuItem("Compiler") THEN Compile END;
+ *       GUI.MenuEnd()
+ *     END;
+ *     GUI.MenuBarEnd();
+ *     GUI.RootEnd()
  *   END;
- *   GUI.MenuBarEnd();
  *   ... fenetres ...
  *   GUI.EndFrame() *)
 PROCEDURE MenuBarBegin*;
@@ -423,6 +437,8 @@ BEGIN
   pMenuBegin   := SYSTEM.SYMBOL(lib, "OG_MenuBegin");
   pMenuItem    := SYSTEM.SYMBOL(lib, "OG_MenuItem");
   pMenuEnd     := SYSTEM.SYMBOL(lib, "OG_MenuEnd");
+  pRootBegin   := SYSTEM.SYMBOL(lib, "OG_RootBegin");
+  pRootEnd     := SYSTEM.SYMBOL(lib, "OG_RootEnd");
 
   (* verification : une DLL trop ancienne rendrait SYMBOL = 0 et CALLC(0,...) segfault.
    * On avise proprement a la place. Tous les symboles sont verifies. *)
@@ -432,7 +448,8 @@ BEGIN
      (pRowEnd = 0) OR (pTextWidth = 0) OR (pButton = 0) OR (pLabel = 0) OR (pLabelColored = 0) OR
      (pCheckbox = 0) OR (pSliderInt = 0) OR (pProgress = 0) OR (pEditString = 0) OR
      (pTextEdit = 0) OR (pLabelWrap = 0) OR (pComboBegin = 0) OR (pComboItem = 0) OR
-     (pComboEnd = 0) OR (pMenuBarBegin = 0) OR (pMenuItem = 0) OR (pMenuEnd = 0) THEN
+     (pComboEnd = 0) OR (pMenuBarBegin = 0) OR (pMenuItem = 0) OR (pMenuEnd = 0) OR
+     (pRootBegin = 0) OR (pRootEnd = 0) THEN
     Out.String("GUI: oberon_gui.dll trop ancienne (OG_TextEdit/OG_LabelWrap manquants ?)");
     Out.Ln;
     Out.String("      recompiler la DLL : voir docs/BUILD.md, et verifier que build/bin");
