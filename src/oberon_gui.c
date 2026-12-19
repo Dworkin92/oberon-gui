@@ -354,6 +354,9 @@ OG_EXPORT void OG_MenuBarEnd(void)
 OG_EXPORT int OG_MenuBegin(const char* label, int w, int h)
 {
     if (!g_ctx) return 0;
+    /* la menubar exige une row de layout avant chaque menu (cf. demo overview.c) */
+    nk_layout_row_begin(g_ctx, NK_STATIC, 25, 1);
+    nk_layout_row_push(g_ctx, 80);
     return nk_menu_begin_label(g_ctx, label ? label : "", NK_TEXT_LEFT, nk_vec2((float)w, (float)h)) ? 1 : 0;
 }
 
