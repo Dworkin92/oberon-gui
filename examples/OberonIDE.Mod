@@ -21,6 +21,9 @@ VAR filename: ARRAY 128 OF CHAR;      (* fichier courant *)
     showFileDlg: BOOLEAN;             (* fenetre Ouvrir/Sauvegarder Sous *)
     fileDlgSave: BOOLEAN;              (* TRUE = Sauvegarder Sous, FALSE = Ouvrir *)
     btnLabel: ARRAY 16 OF CHAR;
+    dirEntries: ARRAY 4096 OF CHAR;      (* listing du repertoire courant *)
+    entry: ARRAY 256 OF CHAR;
+    dirCount, i, j: INTEGER;
 
 PROCEDURE AppendStr(VAR dst: ARRAY OF CHAR; s: ARRAY OF CHAR);
 BEGIN Strings.Append(dst, s) END AppendStr;
@@ -88,7 +91,8 @@ PROCEDURE Nouveau;
 BEGIN
   InitCode;
   filename := "SansTitre.Mod";
-  Log("nouveau fichier")
+  ResetLog;
+  Log(">> Nouveau fichier (SansTitre.Mod)")
 END Nouveau;
 
 PROCEDURE Ouvrir;
@@ -127,6 +131,16 @@ BEGIN
 END Run;
 
 (* ---- apercu colore -------------------------------------------------------- *)
+
+PROCEDURE CopyStr(src: ARRAY OF CHAR; VAR dst: ARRAY OF CHAR);
+VAR i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE (src[i] # 0X) & (i < LEN(dst) - 1) DO
+    dst[i] := src[i]; INC(i)
+  END;
+  dst[i] := 0X
+END CopyStr;
 
 PROCEDURE CopyRange(src: ARRAY OF CHAR; start, len: INTEGER; VAR dst: ARRAY OF CHAR);
 VAR i, j: INTEGER;
@@ -246,13 +260,32 @@ BEGIN
 
     (* --- dialogue Ouvrir / Sauvegarder Sous --- *)
     IF showFileDlg THEN
-      IF GUI.WindowBegin("Nom du fichier", 300, 200, 320, 110,
-                         GUI.WINDOW_BORDER + GUI.WINDOW_TITLE + GUI.WINDOW_NO_SCROLLBAR) THEN
-        GUI.LayoutRowStatic(24, 200, 1);
+      IF GUI.WindowBegin("Nom du fichier", 260, 180, 420, 320,
+                         GUI.WINDOW_BORDER + GUI.WINDOW_TITLE) THEN
+        GUI.LayoutRowStatic(22, 300, 1);
         IF fileDlgSave THEN GUI.Label("Sauvegarder sous:") ELSE GUI.Label("Ouvrir:") END;
-        GUI.LayoutRowStatic(28, 290, 1);
+        GUI.LayoutRowStatic(26, 400, 1);
         GUI.EditString(filename);
-        GUI.LayoutRowStatic(26, 130, 2);
+        (* liste des fichiers du repertoire courant *)
+        IF GUI.GroupBegin("Fichiers (repertoire courant)", 150) THEN
+          dirCount := GUI.ListDir(".", dirEntries);
+          i := 0;
+          WHILE i < dirCount DO
+            (* extrait l'entree i (separee par \n) *)
+            j := 0;
+            WHILE (dirEntries[i] # 0X) & (dirEntries[i] # CHR(10)) DO
+              entry[j] := dirEntries[i]; INC(i); INC(j)
+            END;
+            entry[j] := 0X;
+            IF dirEntries[i] = CHR(10) THEN INC(i) END;
+            IF GUI.Selectable(entry, FALSE) THEN
+              CopyStr(entry, filename);
+              Log("selection: "); Log(filename)
+            END
+          END
+        END;
+        GUI.GroupEnd();
+        GUI.LayoutRowStatic(26, 190, 2);
         IF fileDlgSave THEN btnLabel := "Sauvegarder" ELSE btnLabel := "Ouvrir" END;
         IF GUI.Button(btnLabel) THEN
           IF fileDlgSave THEN Sauvegarder ELSE Ouvrir END;

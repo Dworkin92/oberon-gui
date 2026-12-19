@@ -331,6 +331,89 @@ OG_EXPORT void OG_RootEnd(void)
     if (g_ctx) nk_end(g_ctx);
 }
 
+/* ---- listing de repertoire (Windows: FindFirstFileA) ----------------------
+ * Remplit outBuf avec les noms separes par '\n' (dirs avec '/' final).
+ * Retourne le nombre d'entrees, 0 si erreur. */
+#if defined(_WIN32)
+#include <windows.h>
+OG_EXPORT int OG_ListDir(const char* path, char* outBuf, int bufSize)
+{
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+    int n = 0, len = 0;
+    char pattern[1024];
+    if (!path || !outBuf || bufSize <= 0) return 0;
+    snprintf(pattern, sizeof(pattern), "%s\\*", path);
+    h = FindFirstFileA(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        int isDir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        int wlen;
+        if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0) continue;
+        wlen = (int)strlen(fd.cFileName) + (isDir ? 1 : 0);
+        if (len + wlen + 1 < bufSize) {
+            strcpy(outBuf + len, fd.cFileName);
+            len += (int)strlen(fd.cFileName);
+            if (isDir) outBuf[len++] = '/';
+            outBuf[len++] = '\n';
+            n++;
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    outBuf[len] = 0;
+    return n;
+}
+#else
+#include <dirent.h>
+OG_EXPORT int OG_ListDir(const char* path, char* outBuf, int bufSize)
+{
+    DIR* d = opendir(path ? path : ".");
+    struct dirent* e;
+    int n = 0, len = 0;
+    if (!d || !outBuf || bufSize <= 0) return 0;
+    while ((e = readdir(d))) {
+        int isDir = (e->d_type == DT_DIR);
+        int wlen = (int)strlen(e->d_name) + (isDir ? 1 : 0);
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+        if (len + wlen + 1 < bufSize) {
+            strcpy(outBuf + len, e->d_name);
+            len += (int)strlen(e->d_name);
+            if (isDir) outBuf[len++] = '/';
+            outBuf[len++] = '\n';
+            n++;
+        }
+    }
+    closedir(d);
+    outBuf[len] = 0;
+    return n;
+}
+#endif
+
+/* Item selectionnable (liste de fichiers...) : retourne 1 si clique cette frame */
+OG_EXPORT int OG_Selectable(const char* label, int selected)
+{
+    nk_bool v;
+    if (!g_ctx) return 0;
+    v = (nk_bool)selected;
+    return nk_selectable_label(g_ctx, label ? label : "", NK_TEXT_LEFT, &v) ? 1 : 0;
+}
+
+/* Groupe scrollable : row de hauteur fixe puis groupe (nk_group_begin n'a pas
+ * de parametre de hauteur, il prend celle de la row courante). */
+OG_EXPORT int OG_GroupBegin(const char* title, int height)
+{
+    struct nk_rect r;
+    if (!g_ctx) return 0;
+    r = nk_window_get_content_region(g_ctx);
+    nk_layout_row_static(g_ctx, (float)height, (int)r.w, 1);
+    return nk_group_begin(g_ctx, title ? title : "", NK_WINDOW_BORDER) ? 1 : 0;
+}
+
+OG_EXPORT void OG_GroupEnd(void)
+{
+    if (g_ctx) nk_group_end(g_ctx);
+}
+
 /* ---- barre de menus -------------------------------------------------------
  * A appeler juste apres OG_BeginFrame, AVANT les fenetres :
  *   OG_MenuBarBegin();

@@ -57,6 +57,7 @@ VAR
   pComboBegin, pComboItem, pComboEnd: LONGINT;
   pMenuBarBegin, pMenuBarEnd, pMenuBegin, pMenuItem, pMenuEnd: LONGINT;
   pRootBegin, pRootEnd: LONGINT;
+  pListDir, pSelectable, pGroupBegin, pGroupEnd: LONGINT;
 
 (* ---- helpers memoire C : acces octet par octet (PEEK/POKE = 8 octets) -------
  * Utilises uniquement pour le transfert texte Oberon (CHAR 32 bits) <-> C. *)
@@ -399,6 +400,44 @@ END MenuItem;
 PROCEDURE MenuEnd*;
 BEGIN SYSTEM.CALLC(pMenuEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0) END MenuEnd;
 
+(* ---- listing de repertoire / selection / groupe scrollable --------------- *)
+
+(* Liste le repertoire path dans buf (entrees separees par \n, dirs avec '/' final).
+ * Retourne le nombre d'entrees. Ex : n := GUI.ListDir(".", entries) *)
+PROCEDURE ListDir*(path: ARRAY OF CHAR; VAR buf: ARRAY OF CHAR): INTEGER;
+VAR cp, bp, n: LONGINT;
+BEGIN
+  cp := SYSTEM.CSTR(path);
+  bp := SYSTEM.MALLOC(LEN(buf));
+  n := SYSTEM.CALLC(pListDir, 3, cp, bp, LEN(buf), 0, 0, 0, 0, 0);
+  SYSTEM.STR(bp, buf);
+  SYSTEM.FREE(bp); SYSTEM.FREE(cp);
+  RETURN SYSTEM.L2I(n)
+END ListDir;
+
+(* Item de liste cliquable. selected = mise en evidence. Retourne TRUE au clic. *)
+PROCEDURE Selectable*(label: ARRAY OF CHAR; selected: BOOLEAN): BOOLEAN;
+VAR cp: LONGINT;
+BEGIN
+  cp := SYSTEM.CSTR(label);
+  IF selected THEN
+    RETURN SYSTEM.CALLC(pSelectable, 2, cp, 1, 0, 0, 0, 0, 0, 0) # 0
+  ELSE
+    RETURN SYSTEM.CALLC(pSelectable, 2, cp, 0, 0, 0, 0, 0, 0, 0) # 0
+  END
+END Selectable;
+
+(* Groupe scrollable de hauteur donnee (pour une liste de fichiers). *)
+PROCEDURE GroupBegin*(title: ARRAY OF CHAR; height: INTEGER): BOOLEAN;
+VAR cp: LONGINT;
+BEGIN
+  cp := SYSTEM.CSTR(title);
+  RETURN SYSTEM.CALLC(pGroupBegin, 2, cp, height, 0, 0, 0, 0, 0, 0) # 0
+END GroupBegin;
+
+PROCEDURE GroupEnd*;
+BEGIN SYSTEM.CALLC(pGroupEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0) END GroupEnd;
+
 BEGIN
   lib := SYSTEM.LOADLIB("oberon_gui.dll");
   IF lib = 0 THEN
@@ -439,6 +478,10 @@ BEGIN
   pMenuEnd     := SYSTEM.SYMBOL(lib, "OG_MenuEnd");
   pRootBegin   := SYSTEM.SYMBOL(lib, "OG_RootBegin");
   pRootEnd     := SYSTEM.SYMBOL(lib, "OG_RootEnd");
+  pListDir     := SYSTEM.SYMBOL(lib, "OG_ListDir");
+  pSelectable  := SYSTEM.SYMBOL(lib, "OG_Selectable");
+  pGroupBegin  := SYSTEM.SYMBOL(lib, "OG_GroupBegin");
+  pGroupEnd    := SYSTEM.SYMBOL(lib, "OG_GroupEnd");
 
   (* verification : une DLL trop ancienne rendrait SYMBOL = 0 et CALLC(0,...) segfault.
    * On avise proprement a la place. Tous les symboles sont verifies. *)
@@ -449,7 +492,8 @@ BEGIN
      (pCheckbox = 0) OR (pSliderInt = 0) OR (pProgress = 0) OR (pEditString = 0) OR
      (pTextEdit = 0) OR (pLabelWrap = 0) OR (pComboBegin = 0) OR (pComboItem = 0) OR
      (pComboEnd = 0) OR (pMenuBarBegin = 0) OR (pMenuItem = 0) OR (pMenuEnd = 0) OR
-     (pRootBegin = 0) OR (pRootEnd = 0) THEN
+     (pRootBegin = 0) OR (pRootEnd = 0) OR (pListDir = 0) OR (pSelectable = 0) OR
+     (pGroupBegin = 0) OR (pGroupEnd = 0) THEN
     Out.String("GUI: oberon_gui.dll trop ancienne (OG_TextEdit/OG_LabelWrap manquants ?)");
     Out.Ln;
     Out.String("      recompiler la DLL : voir docs/BUILD.md, et verifier que build/bin");
