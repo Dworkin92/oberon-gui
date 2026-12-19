@@ -360,9 +360,12 @@ OG_EXPORT void OG_MenuBarEnd(void)
 
 OG_EXPORT int OG_MenuBegin(const char* label, int w, int h)
 {
+    int open;
     if (!g_ctx) return 0;
     nk_layout_row_push(g_ctx, 80);  /* largeur fixe du bouton de menu */
-    return nk_menu_begin_label(g_ctx, label ? label : "", NK_TEXT_LEFT, nk_vec2((float)w, (float)h)) ? 1 : 0;
+    open = nk_menu_begin_label(g_ctx, label ? label : "", NK_TEXT_LEFT, nk_vec2((float)w, (float)h)) ? 1 : 0;
+    if (open) nk_layout_row_dynamic(g_ctx, 25, 1);  /* row pour les items du popup (cf. demo overview.c) */
+    return open;
 }
 
 OG_EXPORT int OG_MenuItem(const char* label)
@@ -373,7 +376,7 @@ OG_EXPORT int OG_MenuItem(const char* label)
 
 OG_EXPORT void OG_MenuEnd(void)
 {
-    if (g_ctx) nk_menu_end(g_ctx);
+    if (g_ctx) nk_menu_end(g_ctx);  /* nk_menu_end ferme aussi la row du popup */
 }
 
 /* Combo box. itemsCsv = "item1\nitem2\nitem3" (separateur \n).
