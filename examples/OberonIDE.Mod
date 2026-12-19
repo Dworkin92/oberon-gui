@@ -17,6 +17,10 @@ VAR code: ARRAY MaxCode OF CHAR;
 
 (* couleurs de la coloration *)
 VAR colNormal, colKeyword, colString, colComment, colNumber: LONGINT;
+VAR filename: ARRAY 128 OF CHAR;      (* fichier courant *)
+    showFileDlg: BOOLEAN;             (* fenetre Ouvrir/Sauvegarder Sous *)
+    fileDlgSave: BOOLEAN;              (* TRUE = Sauvegarder Sous, FALSE = Ouvrir *)
+    btnLabel: ARRAY 16 OF CHAR;
 
 PROCEDURE AppendStr(VAR dst: ARRAY OF CHAR; s: ARRAY OF CHAR);
 BEGIN Strings.Append(dst, s) END AppendStr;
@@ -61,6 +65,49 @@ BEGIN
   Files.Close(f);
   RETURN TRUE
 END SaveCode;
+
+(* Charge le fichier name dans code. Retourne TRUE si OK. *)
+PROCEDURE LoadCode(name: ARRAY OF CHAR): BOOLEAN;
+VAR f: Files.File; c, i: INTEGER;
+BEGIN
+  f := Files.Open(name);
+  IF f = NIL THEN RETURN FALSE END;
+  i := 0;
+  c := Files.ReadByte(f);
+  WHILE (c >= 0) & (i < MaxCode - 1) DO
+    code[i] := CHR(c);
+    INC(i);
+    c := Files.ReadByte(f)
+  END;
+  code[i] := 0X;
+  Files.Close(f);
+  RETURN TRUE
+END LoadCode;
+
+PROCEDURE Nouveau;
+BEGIN
+  InitCode;
+  filename := "SansTitre.Mod";
+  Log("nouveau fichier")
+END Nouveau;
+
+PROCEDURE Ouvrir;
+BEGIN
+  IF LoadCode(filename) THEN
+    Log("ouvert: "); Log(filename)
+  ELSE
+    Log("lecture impossible: "); Log(filename)
+  END
+END Ouvrir;
+
+PROCEDURE Sauvegarder;
+BEGIN
+  IF SaveCode(filename) THEN
+    Log("sauvegarde: "); Log(filename)
+  ELSE
+    Log("ecriture impossible: "); Log(filename)
+  END
+END Sauvegarder;
 
 PROCEDURE Compile;
 BEGIN
@@ -136,6 +183,9 @@ END Preview;
 
 BEGIN
   InitCode;
+  filename := "Test.Mod";
+  showFileDlg := FALSE;
+  fileDlgSave := FALSE;
   ResetLog;
   Log("OberonIDE pret.");
   colNormal  := GUI.RGB(210, 210, 210);
@@ -153,12 +203,18 @@ BEGIN
     (* fenetre racine plein ecran (requis par la menubar), puis menus *)
     IF GUI.RootBegin(1000, 600) THEN
       GUI.MenuBarBegin();
-      IF GUI.MenuBegin("Fichier", 140, 120) THEN
-        IF GUI.MenuItem("Nouveau") THEN InitCode END;
+      IF GUI.MenuBegin("Fichier", 160, 160) THEN
+        IF GUI.MenuItem("Nouveau") THEN Nouveau END;
+        IF GUI.MenuItem("Ouvrir") THEN showFileDlg := TRUE; fileDlgSave := FALSE END;
+        IF GUI.MenuItem("Sauvegarder") THEN Sauvegarder END;
+        IF GUI.MenuItem("Sauvegarder Sous") THEN showFileDlg := TRUE; fileDlgSave := TRUE END;
+        IF GUI.MenuItem("Quitter") THEN quit := TRUE END;
+        GUI.MenuEnd()
+      END;
+      IF GUI.MenuBegin("Projet", 160, 120) THEN
         IF GUI.MenuItem("Compiler") THEN Compile END;
         IF GUI.MenuItem("Lancer") THEN Run END;
         IF GUI.MenuItem("Effacer log") THEN ResetLog END;
-        IF GUI.MenuItem("Quitter") THEN quit := TRUE END;
         GUI.MenuEnd()
       END;
       IF GUI.MenuBegin("Aide", 140, 80) THEN
@@ -187,6 +243,25 @@ BEGIN
       Preview()
     END;
     GUI.WindowEnd();
+
+    (* --- dialogue Ouvrir / Sauvegarder Sous --- *)
+    IF showFileDlg THEN
+      IF GUI.WindowBegin("Nom du fichier", 300, 200, 320, 110,
+                         GUI.WINDOW_BORDER + GUI.WINDOW_TITLE + GUI.WINDOW_NO_SCROLLBAR) THEN
+        GUI.LayoutRowStatic(24, 200, 1);
+        IF fileDlgSave THEN GUI.Label("Sauvegarder sous:") ELSE GUI.Label("Ouvrir:") END;
+        GUI.LayoutRowStatic(28, 290, 1);
+        GUI.EditString(filename);
+        GUI.LayoutRowStatic(26, 130, 2);
+        IF fileDlgSave THEN btnLabel := "Sauvegarder" ELSE btnLabel := "Ouvrir" END;
+        IF GUI.Button(btnLabel) THEN
+          IF fileDlgSave THEN Sauvegarder ELSE Ouvrir END;
+          showFileDlg := FALSE
+        END;
+        IF GUI.Button("Annuler") THEN showFileDlg := FALSE END
+      END;
+      GUI.WindowEnd()
+    END;
 
     (* --- console (bas) --- *)
     IF GUI.WindowBegin("Console", 10, 450, 980, 140,
