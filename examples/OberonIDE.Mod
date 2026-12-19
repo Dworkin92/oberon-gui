@@ -170,7 +170,7 @@ BEGIN
     END;
 
     (* --- editeur (gauche) --- *)
-    IF GUI.WindowBegin("Editeur", 10, 20, 480, 420,
+    IF GUI.WindowBegin("Editeur", 10, 40, 480, 400,
                        GUI.WINDOW_BORDER + GUI.WINDOW_MOVABLE + GUI.WINDOW_TITLE) THEN
       GUI.LayoutRowStatic(24, 120, 3);
       IF GUI.Button("Compiler") THEN Compile END;
@@ -182,7 +182,7 @@ BEGIN
     GUI.WindowEnd();
 
     (* --- apercu colore (droite) --- *)
-    IF GUI.WindowBegin("Apercu colore", 500, 20, 490, 420,
+    IF GUI.WindowBegin("Apercu colore", 500, 40, 490, 400,
                        GUI.WINDOW_BORDER + GUI.WINDOW_MOVABLE + GUI.WINDOW_TITLE) THEN
       Preview()
     END;

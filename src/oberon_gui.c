@@ -343,20 +343,25 @@ OG_EXPORT void OG_RootEnd(void)
  * OG_MenuItem retourne 1 uniquement dans la frame du clic. */
 OG_EXPORT void OG_MenuBarBegin(void)
 {
-    if (g_ctx) nk_menubar_begin(g_ctx);
+    /* une SEULE row pour toute la menubar : les menus se suivent horizontalement */
+    if (g_ctx) {
+        nk_menubar_begin(g_ctx);
+        nk_layout_row_begin(g_ctx, NK_STATIC, 25, 16);
+    }
 }
 
 OG_EXPORT void OG_MenuBarEnd(void)
 {
-    if (g_ctx) nk_menubar_end(g_ctx);
+    if (g_ctx) {
+        nk_layout_row_end(g_ctx);
+        nk_menubar_end(g_ctx);
+    }
 }
 
 OG_EXPORT int OG_MenuBegin(const char* label, int w, int h)
 {
     if (!g_ctx) return 0;
-    /* la menubar exige une row de layout avant chaque menu (cf. demo overview.c) */
-    nk_layout_row_begin(g_ctx, NK_STATIC, 25, 1);
-    nk_layout_row_push(g_ctx, 80);
+    nk_layout_row_push(g_ctx, 80);  /* largeur fixe du bouton de menu */
     return nk_menu_begin_label(g_ctx, label ? label : "", NK_TEXT_LEFT, nk_vec2((float)w, (float)h)) ? 1 : 0;
 }
 
