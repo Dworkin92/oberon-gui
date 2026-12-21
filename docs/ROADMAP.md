@@ -1,34 +1,37 @@
-# Roadmap — état au 01/12/2026 (projet temporairement suspendu)
+# Roadmap — décision du 19/12/2026
 
-## Livré et fonctionnel
+## Décision stratégique
 
-- `src/oberon_gui.c` → `build/bin/oberon_gui.dll` : glue C SDL2+Nuklear, 20 fonctions `OG_*`, API polling sans callback (compatible FFI Oberon)
-- `src/GUI.Mod` → `build/lib/GUI.obc` : binding pur Oberon (pattern `Sqlite.Mod`), out-params via `SYSTEM.ADR`
-- Widgets OK : Button, Label, LabelColored, Checkbox, SliderInt, Progress (draggable), EditString (mono-ligne), Combo
-- `examples/HelloGUI.Mod` + `./run.sh` : démo qui compile et tourne
-- Distribution sans chemin en dur : `build/bin` dans le `PATH`, `build/lib` dans `OBERON_PATH`
+Le projet `oberon-gui` (SDL2 + Nuklear via FFI Oberon) reste un **kit bas
+niveau fonctionnel** (fenêtres, widgets, éditeur, aperçu coloré, menus,
+compile/run intégrés) mais Nuklear en immediate-mode rend pénibles les
+dialogues riches (menus, sélecteurs de fichiers, contraintes de layout).
 
-## En attente — décision du 01/12 : faire évoluer OBERON d'abord
+**L'interface IDE finale sera développée dans un autre projet en C++ avec
+wxWidgets**, qui fournit nativement :
+- menus avec items raccordés à des callbacks,
+- fenêtres de texte,
+- affichage d'images (wxImage : PNG, JPEG, BMP, GIF, TIFF),
+- boutons/sliders avec callbacks,
+- contraintes de disposition (wxSizer) dans les boîtes de dialogue,
+- et plus tard d'autres devices.
 
-Avant d'ajouter `OG_Run` (lancer un process depuis la GUI), préférer :
+Côté Oberon, le FFI ne supporte pas les callbacks C→Oberon : un kit événementiel
+"pur Oberon" aurait de toute façon nécessité une glue C par événement.
 
-1. **Contrôle de processus dans le langage Oberon** lui-même :
-   module `Process.Mod` ou builtins `SYSTEM.*` (à côté de `ADR`/`GET`/`PUT`) :
-   spawn, wait, exit code, pipes stdout/stderr
-2. Puis éventuellement : **coroutines**, **mémoire partagée entre co-processes**, **sémaphores**
-3. Ensuite seulement : `GUI.Run(cmd, VAR outBuf)` dans la glue, qui s'appuiera sur ces primitives
+## Ce qui reste utilisable ici (kit OG_*/GUI.*)
 
-## Éditeur de code (quand le projet reprend)
+- `GUI.Init/Shutdown/ShouldClose/BeginFrame/EndFrame`
+- fenêtres `WindowBegin/End`, layout `LayoutRowStatic/LayoutRowBegin-Push-End`
+- widgets : Button, Label(LabelColored/LabelWrap), Checkbox, SliderInt,
+  Progress, EditString, TextEdit (multiligne), Combo, Selectable, menus
+  (RootBegin + MenuBar + MenuBegin/Item), Group (scrollable), ListDir
+- `Syntax.Mod` : tokenizer Oberon (coloration)
+- `SYSTEM.CAPTURE/PIPE/RUN` (du projet oberon) pour lancer obc/obvm
+- distribution sans chemin en dur : `build/bin` dans le PATH
 
-- `GUI.TextEdit` multiligne basé sur `nk_edit_string` + `NK_EDIT_MULTILINE`/`NK_EDIT_BOX`
-- **Coloration syntaxique Oberon** : Nuklear ne la fait pas nativement → surcharger le rendu de l'edit (tokenizer Oberon côté Oberon, couleurs par token)
-- Console intégrée : `nk_group_scrolled_begin` pour afficher erreurs `obc` / sortie `obvm`
+## Prochain projet (à créer)
 
-## Architecture cible IDE
-
-```
-OberonIDE.Mod (pur Oberon)
-  éditeur (TextEdit + coloration) + boutons Compiler/Lancer + console
-GUI.Mod  += TextEdit, Log, Menu, ...
-Process.Mod (dans oberon, à créer) → spawn obc/obvm, capture sortie
-```
+`oberon-ide` (C++ / wxWidgets) : éditeur, menus Fichier/Projet avec callbacks,
+sélecteur de fichiers natif, console intégrée, lancement du compilateur
+Oberon en sous-processus.
